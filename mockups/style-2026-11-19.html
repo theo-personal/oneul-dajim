@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘도 다짐 — 그림체 시안</title>
+<!-- 비교용 임시 시안(게임 코드와 무관). 근거: docs/그래픽-레퍼런스-2026-11-19.md -->
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1c1410; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 16px 40px; background: #ece6dc; font-family: system-ui, 'Apple SD Gothic Neo', sans-serif; color: #3a2a20; }
+  h1 { margin: 0 0 4px; font-size: 22px; text-align: center; }
+  .lead { margin: 0 0 22px; text-align: center; font-size: 14px; color: #7a6656; }
+  .row { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; }
+  .col { width: 300px; }
+  .col h2 { margin: 12px 0 4px; font-size: 18px; }
+  .col p { margin: 0; font-size: 13px; line-height: 1.6; color: #6a5646; }
+  .tag { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 99px; background: #fff; font-size: 12px; }
+  .phone { position: relative; width: 300px; height: 560px; border-radius: 34px; overflow: hidden; box-shadow: 0 14px 34px rgba(0,0,0,.22); border: 6px solid #222; }
+  .hud { position: absolute; left: 14px; right: 14px; top: 16px; z-index: 5; }
+  .scene { position: absolute; left: 0; right: 0; top: 110px; height: 330px; }
+  svg { position: absolute; overflow: visible; }
+
+  /* 공통 움직임: 1.2초마다 공이가 내려찍음 */
+  @keyframes pound { 0%, 55% { transform: translateY(-70px) rotate(10deg); } 70% { transform: translateY(0) rotate(4deg); } 100% { transform: translateY(-70px) rotate(10deg); } }
+  @keyframes squash { 0%, 66% { transform: scale(1); } 72% { transform: scale(1.18, .78); } 90%, 100% { transform: scale(1); } }
+  @keyframes boom { 0%, 66% { opacity: 0; transform: scale(.3) rotate(-14deg); } 72% { opacity: 1; transform: scale(1.15) rotate(-8deg); } 92% { opacity: 1; transform: scale(1) rotate(-8deg); } 100% { opacity: 0; transform: scale(1) rotate(-8deg); } }
+  @keyframes flash { 0%, 66% { opacity: 0; } 70% { opacity: .9; } 80%, 100% { opacity: 0; } }
+  @keyframes shake { 0%, 68% { transform: none; } 72% { transform: translate(-6px, 3px); } 76% { transform: translate(5px, -4px); } 80% { transform: translate(-3px, 2px); } 84%, 100% { transform: none; } }
+  @keyframes splat { 0%, 68% { opacity: 0; transform: translate(0,0) scale(.3); } 74% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+  @keyframes lines { 0%, 66% { opacity: .25; } 70% { opacity: 1; } 100% { opacity: .25; } }
+  .pestle { animation: pound 1.2s cubic-bezier(.6,0,.9,.4) infinite; transform-origin: 50% 100%; }
+  .garlic { animation: squash 1.2s infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+  .shake { animation: shake 1.2s infinite; position: absolute; inset: 0; }
+  .boom { position: absolute; z-index: 6; animation: boom 1.2s infinite; }
+  .flash { position: absolute; inset: 0; z-index: 4; background: #fff; animation: flash 1.2s infinite; pointer-events: none; }
+  .drop { position: absolute; left: 50%; top: 52%; width: 14px; height: 14px; border-radius: 50%; animation: splat 1.2s infinite; }
+
+  /* ---------- A. 만화 액션 KO ---------- */
+  .a { background: radial-gradient(circle at 50% 55%, #ffb547 0%, #ff6a2b 55%, #c9241f 100%); }
+  .a .lines { position: absolute; inset: -40%; background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255,255,255,.55) 0 2.2deg, transparent 2.2deg 9deg); animation: lines 1.2s infinite; mask: radial-gradient(circle at 50% 52%, transparent 0 22%, #000 40%); -webkit-mask: radial-gradient(circle at 50% 52%, transparent 0 22%, #000 40%); }
+  .a .ko { display: flex; align-items: center; gap: 8px; }
+  .a .ko .name { padding: 4px 10px; border: 3px solid var(--ink); border-radius: 8px; background: #fff; font-family: 'Black Han Sans'; font-size: 17px; transform: rotate(-4deg); }
+  .a .ko .bar { flex: 1; height: 18px; border: 3px solid var(--ink); border-radius: 6px; background: #3b0d0b; overflow: hidden; }
+  .a .ko .bar i { display: block; width: 38%; height: 100%; background: linear-gradient(#ffe14d, #ff9d1c); }
+  .a .ko b { font-family: 'Black Han Sans'; font-size: 22px; color: #ffe14d; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+  .a .score { margin-top: 10px; font-family: 'Black Han Sans'; font-size: 30px; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; transform: rotate(-3deg); }
+  .a .boom { left: 30px; top: 150px; font-family: 'Black Han Sans'; font-size: 92px; color: #ffe14d; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink); }
+  .a .judge { position: absolute; z-index: 6; right: 16px; top: 420px; padding: 4px 12px; border: 3px solid var(--ink); border-radius: 10px; background: #fff; font-family: 'Black Han Sans'; font-size: 22px; color: #e3261d; transform: rotate(6deg); animation: boom 1.2s infinite; }
+
+  /* ---------- B. 즙 팡팡 캐주얼 ---------- */
+  .b { background: linear-gradient(170deg, #7fd3ff 0%, #b98cff 55%, #ff8ccf 100%); }
+  .b .top { display: flex; align-items: center; gap: 10px; }
+  .b .mult { width: 50px; height: 50px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: italic 900 20px system-ui; color: #ff5a3c; box-shadow: 0 4px 0 rgba(0,0,0,.12); }
+  .b .sc { font: italic 900 38px system-ui; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.15); }
+  .b .lv { font: italic 800 13px system-ui; color: #fff; opacity: .9; letter-spacing: 1px; }
+  .b .namechip { margin-top: 10px; display: inline-block; padding: 4px 12px; border-radius: 99px; background: rgba(255,255,255,.85); font-family: 'Jua'; font-size: 16px; color: #e0405a; }
+  .b .boom { left: 70px; top: 160px; font: italic 900 70px system-ui; color: #fff; text-shadow: 0 5px 0 #ff5a3c, 0 10px 20px rgba(0,0,0,.18); }
+  .b .judge { position: absolute; z-index: 6; left: 0; right: 0; top: 430px; text-align: center; font: italic 900 30px system-ui; color: #fff; text-shadow: 0 3px 0 #2fb36b; animation: boom 1.2s infinite; }
+
+  /* ---------- C. 퇴근길 분노 네온 ---------- */
+  .c { background: radial-gradient(circle at 50% 60%, #3a0d2a 0%, #14081f 60%, #07040c 100%); }
+  .c .grid { position: absolute; left: -20%; right: -20%; bottom: 0; height: 45%; background: linear-gradient(transparent 0 92%, rgba(255,40,120,.6) 92%) 0 0 / 100% 26px, linear-gradient(90deg, transparent 0 94%, rgba(255,40,120,.6) 94%) 0 0 / 30px 100%; transform: perspective(240px) rotateX(55deg); transform-origin: bottom; opacity: .55; }
+  .c .ring { position: absolute; left: 50%; top: 56%; width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 3px solid #ff2d75; box-shadow: 0 0 18px #ff2d75, inset 0 0 18px #ff2d75; animation: flash 1.2s infinite; }
+  .c .sign { display: inline-block; padding: 4px 12px; border: 2px solid #ff2d75; border-radius: 6px; color: #ffd1e2; font-family: 'Black Han Sans'; font-size: 18px; text-shadow: 0 0 8px #ff2d75, 0 0 18px #ff2d75; box-shadow: 0 0 12px #ff2d75; }
+  .c .sc { margin-top: 10px; font-family: 'Black Han Sans'; font-size: 30px; color: #4df3ff; text-shadow: 0 0 10px #4df3ff; }
+  .c .boom { left: 60px; top: 150px; font-family: 'Black Han Sans'; font-size: 86px; color: #fff; text-shadow: 0 0 10px #ff2d75, 0 0 26px #ff2d75, 4px 0 0 #4df3ff, -4px 0 0 #ff2d75; }
+  .c .judge { position: absolute; z-index: 6; left: 0; right: 0; top: 432px; text-align: center; font-family: 'Black Han Sans'; font-size: 26px; color: #4df3ff; text-shadow: 0 0 12px #4df3ff; animation: boom 1.2s infinite; }
+  .c .flash { background: #ff2d75; }
+</style>
+</head>
+<body>
+<h1>그림체 시안 — 절구로 「상사」를 내려찍는 순간</h1>
+<p class="lead">세 시안 모두 같은 장면 · 1.2초마다 한 번씩 「쿵」 · 근거: 그래픽 레퍼런스 문서(R1~R4)</p>
+
+<div class="row">
+  <!-- A -->
+  <div class="col">
+    <div class="phone a">
+      <div class="lines"></div>
+      <div class="shake">
+        <div class="hud">
+          <div class="ko"><span class="name">상사</span><div class="bar"><i></i></div><b>K.O.</b></div>
+          <div class="score">12,480</div>
+        </div>
+        <div class="scene">
+          <svg width="300" height="330" viewBox="0 0 300 330">
+            <!-- 절구 -->
+            <ellipse cx="150" cy="250" rx="118" ry="30" fill="#5d5f66" stroke="#1c1410" stroke-width="6"/>
+            <path d="M34 250 Q40 330 150 330 Q260 330 266 250" fill="#7d8089" stroke="#1c1410" stroke-width="6"/>
+            <ellipse cx="150" cy="250" rx="98" ry="20" fill="#3b3d43"/>
+            <!-- 찡그린 마늘 -->
+            <g class="garlic">
+              <path d="M150 168 C112 176 104 236 150 252 C196 236 188 176 150 168 Z" fill="#fff4dc" stroke="#1c1410" stroke-width="6"/>
+              <path d="M150 168 C146 156 150 146 158 140" fill="none" stroke="#1c1410" stroke-width="6" stroke-linecap="round"/>
+              <path d="M128 206 l14 6 M172 206 l-14 6" stroke="#1c1410" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="138" cy="216" r="4" fill="#1c1410"/><circle cx="162" cy="216" r="4" fill="#1c1410"/>
+              <path d="M138 236 q12 -8 24 0" fill="none" stroke="#1c1410" stroke-width="5" stroke-linecap="round"/>
+            </g>
+            <!-- 공이 -->
+            <g class="pestle"><rect x="160" y="40" width="30" height="140" rx="15" fill="#a9adb6" stroke="#1c1410" stroke-width="6" transform="rotate(12 175 110)"/></g>
+          </svg>
+          <span class="drop" style="--dx:-110px;--dy:-40px;background:#fff4dc;border:3px solid #1c1410"></span>
+          <span class="drop" style="--dx:100px;--dy:-60px;background:#fff4dc;border:3px solid #1c1410"></span>
+          <span class="drop" style="--dx:-70px;--dy:-110px;background:#ffe14d;border:3px solid #1c1410"></span>
+        </div>
+        <div class="boom">쿵!!</div>
+        <div class="judge">완벽!</div>
+      </div>
+      <div class="flash" style="opacity:0;animation-name:flash"></div>
+    </div>
+    <h2>A. 만화 액션 K.O.</h2>
+    <p>굵은 검은 외곽선, 레벨마다 다른 원색 배경 + 집중선, 화면 가득 「쿵!!」. 화나게 한 것이 상단에 <b>체력 막대</b>로 서고, 다 다지면 <b>K.O.</b>. 마늘은 얄밉게 찡그림.</p>
+    <span class="tag">근거 R1 하이파이 러시 · R2 와리오웨어 · R3 킥더버디</span>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <div class="phone b">
+      <div class="shake">
+        <div class="hud">
+          <div class="top"><div class="mult">x3</div><div><div class="lv">LEVEL 3 · 절구</div><div class="sc">12,480</div></div></div>
+          <span class="namechip">오늘의 상사</span>
+        </div>
+        <div class="scene">
+          <svg width="300" height="330" viewBox="0 0 300 330">
+            <ellipse cx="150" cy="300" rx="120" ry="18" fill="rgba(0,0,0,.12)"/>
+            <path d="M34 250 Q40 330 150 330 Q260 330 266 250 Z" fill="#9aa3b5"/>
+            <ellipse cx="150" cy="250" rx="116" ry="28" fill="#c3cad8"/>
+            <ellipse cx="150" cy="252" rx="96" ry="18" fill="#7f889b"/>
+            <g class="garlic">
+              <path d="M150 168 C112 176 104 236 150 252 C196 236 188 176 150 168 Z" fill="#fffaf0"/>
+              <path d="M150 172 C130 190 132 234 150 250" fill="none" stroke="#efe2c4" stroke-width="5"/>
+              <circle cx="138" cy="214" r="4.5" fill="#4a3426"/><circle cx="162" cy="214" r="4.5" fill="#4a3426"/>
+              <path d="M140 234 q10 -6 20 0" fill="none" stroke="#4a3426" stroke-width="4" stroke-linecap="round"/>
+            </g>
+            <g class="pestle"><rect x="160" y="40" width="30" height="140" rx="15" fill="#e8ecf3" transform="rotate(12 175 110)"/><rect x="168" y="44" width="8" height="120" rx="4" fill="#fff" opacity=".8" transform="rotate(12 175 110)"/></g>
+          </svg>
+          <span class="drop" style="--dx:-120px;--dy:-30px;background:#fffaf0"></span>
+          <span class="drop" style="--dx:110px;--dy:-50px;background:#fffaf0"></span>
+          <span class="drop" style="--dx:-60px;--dy:-120px;background:#fff0b8;width:20px;height:20px"></span>
+          <span class="drop" style="--dx:80px;--dy:-120px;background:#fff0b8;width:10px;height:10px"></span>
+        </div>
+        <div class="boom">쿵!</div>
+        <div class="judge">PERFECT · 완벽!</div>
+      </div>
+      <div class="flash"></div>
+    </div>
+    <h2>B. 즙 팡팡 캐주얼</h2>
+    <p>외곽선 없이 밝은 그라데이션 배경(레벨마다 색이 바뀜), 크고 기울어진 점수와 배수 배지, 마늘즙·조각이 사방으로 튐. 귀여움은 남기고 <b>손맛을 키운</b> 쪽.</p>
+    <span class="tag">근거 R4 퍼펙트 슬라이스 · R2 레벨별 색</span>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <div class="phone c">
+      <div class="grid"></div>
+      <div class="ring"></div>
+      <div class="shake">
+        <div class="hud">
+          <span class="sign">상사</span>
+          <div class="sc">12,480</div>
+        </div>
+        <div class="scene">
+          <svg width="300" height="330" viewBox="0 0 300 330">
+            <path d="M34 250 Q40 330 150 330 Q260 330 266 250" fill="#1b1028" stroke="#ff2d75" stroke-width="3"/>
+            <ellipse cx="150" cy="250" rx="116" ry="28" fill="#120a1c" stroke="#ff2d75" stroke-width="3"/>
+            <g class="garlic">
+              <path d="M150 168 C112 176 104 236 150 252 C196 236 188 176 150 168 Z" fill="#2a1830" stroke="#ffd1e2" stroke-width="3"/>
+              <path d="M128 204 l16 8 M172 204 l-16 8" stroke="#ff2d75" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="138" cy="218" r="5" fill="#ff2d75"/><circle cx="162" cy="218" r="5" fill="#ff2d75"/>
+            </g>
+            <g class="pestle"><rect x="160" y="40" width="30" height="140" rx="15" fill="#1b1028" stroke="#4df3ff" stroke-width="3" transform="rotate(12 175 110)"/></g>
+          </svg>
+          <span class="drop" style="--dx:-110px;--dy:-40px;background:#4df3ff;box-shadow:0 0 10px #4df3ff"></span>
+          <span class="drop" style="--dx:100px;--dy:-70px;background:#ff2d75;box-shadow:0 0 10px #ff2d75"></span>
+        </div>
+        <div class="boom">쿵</div>
+        <div class="judge">완벽!</div>
+      </div>
+      <div class="flash"></div>
+    </div>
+    <h2>C. 퇴근길 분노 네온</h2>
+    <p>어두운 밤 배경에 분홍·하늘 네온, 박자마다 번쩍이는 고리. 「퇴근 후 혼자 푸는 화」 분위기로 <b>가장 강렬</b>. 대신 부엌·저녁 메뉴의 따뜻함은 줄어듦.</p>
+    <span class="tag">근거 R1 박자에 맞춰 번쩍 · 리듬게임 네온 계열</span>
+  </div>
+</div>
+</body>
+</html>
