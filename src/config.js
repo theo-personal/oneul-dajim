@@ -26,7 +26,7 @@ const CONFIG = {
    * mission: 미션 팝업 문구, image: src/assets/images/ 안의 파일 이름(확장자 제외)
    * 필요 속도 = taps ÷ timeLimit → LV1 초당 1.2회 ~ LV6 초당 4.6회 */
   LEVELS: [
-    { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '버튼만 누르면 끝! 가볍게 몸 풀자',  taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer' },
+    { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '꾹 눌렀다가 초록에서 떼기!',        taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer', mode: 'hold', chart: 'mixer' },
     { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '손잡이 돌리듯 쉬지 말고 연타!',     taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer' },
     { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
     { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
@@ -79,8 +79,24 @@ const CONFIG = {
     crumbs: { perfect: 9, good: 3, miss: 0 },  // 튀는 마늘 조각 수
     ringScale: 2.2,              // (ring) 다가오는 고리의 처음 크기(마늘 기준 배수) → 박자 순간 1배
     pestleRise: 0.3,             // (ring) 박자 뒤 공이가 올라가는 구간(박자 간격 대비). 나머지는 가속하며 떨어짐
-    words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요' },
+    words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요',
+             weak: '약해요', overheat: '과열!' },   // weak·overheat = 길게 누르기(HOLD) 레벨
     countWords: ['하나', '둘', '셋', '넷']   // 카운트 박자에 띄우는 글자
+  },
+
+  /* ---------- 길게 누르기 레벨 (개선 방향 7장 — LV1 자동 믹서기 「눌러!」) ----------
+   * mode: 'hold' 인 레벨은 누르고 있는 동안 게이지가 차고, 떼는 순간의 게이지 위치로 판정합니다.
+   * 게이지 g = 누른 시간 ÷ fillSeconds (0~1). perfect 구간 → 완벽, zone 구간 → 좋아, 그 앞 → 빗나감(약해요),
+   * 1까지 누르고 있으면 과열(빗나감, 자동으로 끊김). 판정마다 power만큼 진행. 판정 글자·소리는 RHYTHM과 같이 씀. */
+  HOLD: {
+    mixer: {
+      fillSeconds: 1.0,          // 게이지가 끝까지 차는 시간
+      zone: [0.6, 0.88],         // 좋아 구간 (연한 초록)
+      perfect: [0.7, 0.8],       // 완벽 구간 (진한 초록)
+      power: { perfect: 3, good: 2, miss: 0 },   // 6칸 = 완벽 2번 또는 좋아 3번 (몸풀기)
+      hit: 'thump',              // 떼는 순간 소리
+      motor: { from: 90, to: 420, volume: 0.07 }  // 누르는 동안 모터 소리(게이지에 따라 높아짐)
+    }
   },
 
   /* ---------- 다져지는 단계 (기획서 2-3) ----------

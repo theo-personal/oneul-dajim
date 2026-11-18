@@ -181,6 +181,21 @@ const View = (() => {
         } catch (e) { /* 소리 없이 진행 */ }
       },
       stopAll() { live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
+      /* 모터 소리: 누르는 동안 계속, g(0~1)에 따라 높아짐 */
+      motor(m, g) {
+        if (!on) return;
+        try {
+          const c = ac();
+          if (!this._m) {
+            const o = c.createOscillator(), f = c.createBiquadFilter(), mg = c.createGain();
+            o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 1200; mg.gain.value = m.volume;
+            o.connect(f).connect(mg).connect(c.destination); o.start();
+            live.add(o); this._m = o;
+          }
+          this._m.frequency.setTargetAtTime(m.from + (m.to - m.from) * g, c.currentTime, 0.02);
+        } catch (e) { /* 소리 없이 진행 */ }
+      },
+      motorStop() { if (this._m) { try { this._m.stop(); } catch (e) { /* 이미 멈춤 */ } live.delete(this._m); this._m = null; } },
       play(name, fallback) {
         if (!on) return;
         const a = load(name);
@@ -266,6 +281,13 @@ const View = (() => {
     stage.classList.remove('hit', 'done');
     toolLayers(stage, lv);
     stage.dataset.mode = lv.mode || '';
+    stage.classList.remove('holding');
+    if (lv.mode === 'hold') {
+      const h = C.HOLD[lv.chart];
+      stage.style.setProperty('--z0', h.zone[0]); stage.style.setProperty('--z1', h.zone[1]);
+      stage.style.setProperty('--p0', h.perfect[0]); stage.style.setProperty('--p1', h.perfect[1]);
+      stage.style.setProperty('--g', 0);
+    }
     const chart = lv.mode === 'timing' ? C.RHYTHM.charts[lv.chart] : null;
     stage.dataset.rhythm = chart ? chart.view : '';
     stage.style.setProperty('--pestle', 0);
@@ -363,6 +385,14 @@ const View = (() => {
     }
   }
 
+  /* 길게 누르기: 게이지(0~1), 누르는 동안 믹서기가 돌고 모터 소리 */
+  function holdStart() { $('stage').classList.add('holding'); }
+  function holdEnd() { $('stage').classList.remove('holding'); $('stage').style.setProperty('--g', 0); Sound.motorStop(); }
+  function renderHold(g, motor) {
+    $('stage').style.setProperty('--g', g);
+    if ($('stage').classList.contains('holding')) Sound.motor(motor, g);
+  }
+
   /* 음표 줄: xs[k] = 박자 k까지 남은 거리(0=판정선, 1=오른쪽 끝). next보다 앞의 박자는 판정이 끝나 숨김 */
   function renderLane(xs, next, done) {
     const notes = $('lane').querySelectorAll('.note');
@@ -408,8 +438,7 @@ const View = (() => {
     }
     const ms = R.vibrateMs[d.judge];
     if (ms && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* 진동 없음 */ } }
-    const ch = R.charts[lv.chart];
-    if (d.judge === 'perfect' || d.judge === 'good') Sound.hit(ch.hit, R.volume.hit[d.judge], R.pitchJitter);
+    if (d.judge === 'perfect' || d.judge === 'good') Sound.hit(d.hit, R.volume.hit[d.judge], R.pitchJitter);
     else if (d.judge === 'miss' || d.judge === 'empty') Sound.hit('miss', R.volume.miss);
     while (fx.children.length > 40) fx.firstChild.remove();
   }
@@ -623,6 +652,8 @@ const View = (() => {
     /* 마늘 터치: pointerdown이 가장 빠름. 확대·스크롤 막기 */
     $('stage').addEventListener('pointerdown', e => { e.preventDefault(); G.tap(e.timeStamp); });
     $('stage').addEventListener('contextmenu', e => e.preventDefault());
+    /* 떼기(길게 누르기 레벨): 손가락·마우스를 떼거나 화면 밖으로 나가면 */
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('stage').addEventListener(t, e => G.release(e.timeStamp)));
     /* 미션·점수 장면은 탭하면 바로 넘김 (개선 방향 ④) */
     $('overlay').addEventListener('pointerdown', e => {
       const p = $('overlay').dataset.panel;
@@ -639,7 +670,7 @@ const View = (() => {
       G.tap(e.timeStamp);  // 리듬 판정은 키를 누른 순간 기준
     });
     document.addEventListener('keyup', e => {
-      if ((e.code === 'Space' || e.key === ' ') && playing()) e.preventDefault();
+      if ((e.code === 'Space' || e.key === ' ') && playing()) { e.preventDefault(); G.release(e.timeStamp); }
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') { closeSheets(); closeNick(); }
@@ -661,7 +692,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold,
     schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()

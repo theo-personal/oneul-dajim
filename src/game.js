@@ -106,7 +106,8 @@ const Game = (() => {
   function startLevel(intro = true) {
     clearTimers();
     S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0,
-             nextBeat: 0, holdUntil: 0, lastBeat: -1, chart: null, notes: [] };  // 이 다섯은 타이밍 레벨 전용
+             nextBeat: 0, holdUntil: 0, lastBeat: -1, chart: null, notes: [],   // 타이밍 레벨 전용
+             holdStart: null };                                            // 길게 누르기 레벨: 누르기 시작한 시각
     const lv = level();
     if (lv.mode === 'timing') {
       const ch = C.RHYTHM.charts[lv.chart];
@@ -114,6 +115,7 @@ const Game = (() => {
       const lead = ch.countIn * ch.beat;                 // 카운트가 끝나는 순간 악보 시작
       [...ch.pattern].forEach((c, i) => { if (c === 'x') S.lv.notes.push(lead + i * ch.step); });
     }
+    if (lv.mode === 'hold') S.lv.chart = C.HOLD[lv.chart];
     View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
     if (!intro) { View.overlay(null); beginPlay(); return; }
     S.phase = 'mission';
@@ -201,11 +203,13 @@ const Game = (() => {
     if (S.phase !== 'play') return;
     const limit = level().timeLimit;
     const t = elapsed();
-    const timing = level().mode === 'timing';
-    if (timing && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(true); return; }
+    const mode = level().mode;
+    const timing = mode === 'timing';
+    if ((timing || mode === 'hold') && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(true); return; }
     if (t >= limit) { View.renderTime(0, limit); clear(false); return; }
     View.renderTime(limit - t, limit);
     if (timing) rhythmFrame(t);
+    else if (mode === 'hold') holdFrame();
     else if (S.run.combo > 0 && performance.now() - S.lv.lastTapAt > C.COMBO.gapSeconds * MS) breakCombo();
     S.raf = requestAnimationFrame(loop);
   }
@@ -219,6 +223,7 @@ const Game = (() => {
     const now = performance.now();
     if (elapsed() >= lv.timeLimit) { clear(false); return; }
     if (lv.mode === 'timing') { tapTiming(lv, at || now); return; }
+    if (lv.mode === 'hold') { if (S.lv.holdStart === null && S.lv.taps < lv.taps) { S.lv.holdStart = at || now; View.holdStart(); } return; }
 
     // 매크로 방지: 최근 1초 동안 maxTapsPerSecond번을 넘으면 무시하고 콤보도 끊음 (기획서 3-5)
     S.lv.tapTimes = S.lv.tapTimes.filter(t => now - t < MS);
@@ -261,7 +266,7 @@ const Game = (() => {
     return lv.elapsedBefore + (at - lv.startedAt) / MS + C.RHYTHM.inputOffsetMs / MS;
   }
 
-  function judgeBeat(lv, judge, dt) {
+  function judgeBeat(lv, judge, dt, sideWord) {
     const R = C.RHYTHM;
     const run = S.run;
     const before = tierIndex(run.combo);
@@ -278,8 +283,8 @@ const Game = (() => {
     C.GARLIC_STAGES.forEach((s, i) => { if (ratio >= s.at && i > stage) stage = i; });
     const stageChanged = stage !== S.lv.stage;
     S.lv.stage = stage;
-    const side = judge === 'miss' || judge === 'good' ? (dt < 0 ? 'early' : 'late') : '';
-    View.renderJudge({ level: lv, taps: S.lv.taps, stage, stageChanged, judge, side });
+    const side = sideWord !== undefined ? sideWord : judge === 'miss' || judge === 'good' ? (dt < 0 ? 'early' : 'late') : '';
+    View.renderJudge({ level: lv, taps: S.lv.taps, stage, stageChanged, judge, side, hit: S.lv.chart.hit });
     View.renderCombo(comboView(judge === 'perfect' || judge === 'good', tier > before));
   }
 
@@ -328,6 +333,31 @@ const Game = (() => {
     View.renderPestle(pestle, 1 + left * (R.ringScale - 1), done ? 0 : 1 - left);
   }
 
+  /* ---------- 길게 누르기 레벨 (개선 방향 7장 — LV1 자동 믹서기, 규칙은 CONFIG.HOLD) ----------
+   * 누르는 동안 게이지 g가 차고, 떼는 순간(release) g 위치로 판정. 끝까지 누르고 있으면 과열. */
+  function holdGauge(at) { return S.lv.holdStart === null ? 0 : (at - S.lv.holdStart) / MS / S.lv.chart.fillSeconds; }
+
+  function release(at) {
+    if (S.phase !== 'play' || level().mode !== 'hold' || S.lv.holdStart === null) return;
+    const ch = S.lv.chart;
+    const g = holdGauge(at || performance.now());
+    S.lv.holdStart = null;
+    View.holdEnd();
+    if (g >= ch.perfect[0] && g <= ch.perfect[1]) judgeBeat(level(), 'perfect', 0, '');
+    else if (g >= ch.zone[0] && g <= ch.zone[1]) judgeBeat(level(), 'good', 0, '');
+    else judgeBeat(level(), 'miss', 0, 'weak');
+  }
+
+  function holdFrame() {
+    const g = holdGauge(performance.now());
+    if (g >= 1) {                                       // 끝까지 누르고 있음 = 과열
+      S.lv.holdStart = null;
+      View.holdEnd();
+      judgeBeat(level(), 'miss', 0, 'overheat');
+    }
+    View.renderHold(Math.min(1, g), S.lv.chart.motor);
+  }
+
   /* ---------- 레벨 클리어 (기획서 3-1, 3-2) ---------- */
   /* done = 다 다짐(완주), false = 시간 끝 — FAIL 없이 다진 만큼 점수를 받고 다음 도구로 (개선 방향 ①) */
   function clear(done) {
@@ -337,6 +367,7 @@ const Game = (() => {
     S.phase = 'score';
     cancelAnimationFrame(S.raf);
     View.stopGroove();
+    if (S.lv.holdStart !== null) { S.lv.holdStart = null; View.holdEnd(); }  // 누르던 중 시간 끝
 
     const speed = S.lv.taps / t;
     const mult = C.COMBO.tiers[S.lv.bestTier].mult;
@@ -398,6 +429,7 @@ const Game = (() => {
   function pause() {
     if (S.phase === 'play') {
       View.stopGroove();
+      if (S.lv.holdStart !== null) { S.lv.holdStart = null; View.holdEnd(); }  // 누르던 중이면 취소
       freezeComboGap();
       S.lv.elapsedBefore = elapsed();
       clearTimers();
@@ -552,7 +584,7 @@ const Game = (() => {
   }
 
   const api = {
-    start, tap, quit, pause, resume, continueRun, giveUp, shareResult, saveImage, retry, home,
+    start, tap, release, quit, pause, resume, continueRun, giveUp, shareResult, saveImage, retry, home,
     openBoard, openHistory, clearHistory, editNick, saveNick, resetPlays,
     get state() { return S; } // 개발자 도구에서 확인용
   };

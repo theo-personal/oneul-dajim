@@ -308,6 +308,24 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   background: var(--card); border: 4px solid var(--combo); display: none;
 }
 .lane .note.on { display: block; }
+/* 길게 누르기 게이지(.stage[data-mode="hold"], LV1 자동 믹서기): --g 0~1, 좋아 구간 --z0~--z1, 완벽 구간 --p0~--p1 */
+.holdbar { display: none; }
+.stage[data-mode="hold"] .holdbar {
+  display: block; position: absolute; left: 8%; right: 8%; top: 101%; height: 9%;
+  border-radius: 999px; background: var(--bg-deep); box-shadow: inset 0 2px 0 var(--line); overflow: hidden; pointer-events: none;
+}
+.holdbar .zone, .holdbar .sweet { position: absolute; top: 0; bottom: 0; }
+.holdbar .zone  { left: calc(var(--z0) * 100%); width: calc((var(--z1) - var(--z0)) * 100%); background: var(--accent); opacity: .35; }
+.holdbar .sweet { left: calc(var(--p0) * 100%); width: calc((var(--p1) - var(--p0)) * 100%); background: var(--accent-dark); opacity: .7; }
+.holdbar .fill {
+  position: absolute; left: 0; top: 18%; bottom: 18%; width: calc(var(--g, 0) * 100%);
+  border-radius: 999px; background: var(--combo); box-shadow: 0 0 0 2px var(--card);
+}
+.stage[data-mode="hold"].holding .layer.base,
+.stage[data-mode="hold"].holding .layer.front,
+.stage[data-mode="hold"].holding .layer.tool { animation: buzz .09s linear infinite; }
+.stage[data-mode="hold"].holding .layer.target .gfx { animation: spin .2s linear infinite; }
+
 /* 박자 맥박(.pulse): 박자마다 판정선·고리가 한 번 뜀 / 카운트 글자 */
 .stage[data-rhythm="lane"].pulse .lane .hitline { animation: beatPulse .16s ease-out; }
 .stage[data-rhythm="ring"].pulse .layer.target::before { animation: beatPulse .2s ease-out; }
