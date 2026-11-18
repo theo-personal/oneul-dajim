@@ -212,8 +212,16 @@ const View = (() => {
     stage.classList.remove('hit', 'done');
     toolLayers(stage, lv);
     stage.dataset.mode = lv.mode || '';
+    const chart = lv.mode === 'timing' ? C.RHYTHM.charts[lv.chart] : null;
+    stage.dataset.rhythm = chart ? chart.view : '';
     stage.style.setProperty('--pestle', 0);
     stage.style.setProperty('--ring-op', 0);
+    // 음표 줄(lane): 판정선 + 악보의 박자 수만큼 음표
+    const lane = $('lane');
+    lane.innerHTML = '';
+    if (chart && chart.view === 'lane') {
+      lane.innerHTML = '<i class="hitline"></i>' + [...chart.pattern].filter(c => c === 'x').map(() => '<b class="note"></b>').join('');
+    }
     stage.setAttribute('aria-label', lv.name + '로 마늘 패기 (탭 또는 스페이스바)');
     renderGarlic(0, false);
     $('fx').innerHTML = '';
@@ -289,6 +297,18 @@ const View = (() => {
     stage.style.setProperty('--ring-op', ringOp);
   }
   function tick() { Sound.tone(C.RHYTHM.tones.tick); }
+
+  /* 음표 줄: xs[k] = 박자 k까지 남은 거리(0=판정선, 1=오른쪽 끝). next보다 앞의 박자는 판정이 끝나 숨김 */
+  function renderLane(xs, next, done) {
+    const notes = $('lane').querySelectorAll('.note');
+    xs.forEach((x, k) => {
+      const el = notes[k];
+      if (!el) return;
+      const show = !done && k >= next && x <= 1;
+      el.classList.toggle('on', show);
+      if (show) el.style.setProperty('--x', Math.max(-0.1, x));
+    });
+  }
 
   /* 타이밍 판정: 완벽 / 좋아 / 빗나감 */
   function renderJudge(d) {
@@ -574,7 +594,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, tick,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, tick, renderLane,
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };

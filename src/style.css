@@ -263,20 +263,22 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stage[data-mode="timing"][data-tool="mortar"] .layer.tool {
   transform: rotate(calc(14deg - 10deg * var(--pestle, 0))) translateY(calc(-28% + 58% * var(--pestle, 0)));
 }
-.stage[data-mode="timing"].hit .layer.tool { animation: none; }
-.stage[data-mode="timing"] .layer.target::before,
-.stage[data-mode="timing"] .layer.target::after {
+.stage[data-rhythm="ring"].hit .layer.tool { animation: none; }
+.stage[data-rhythm="ring"] .layer.target::before,
+.stage[data-rhythm="ring"] .layer.target::after {
   content: ''; position: absolute; inset: -14%; border-radius: 50%; pointer-events: none;
 }
 /* 바닥 기준 고리(고정) + 다가오는 고리(줄어듦): 두 고리가 겹치는 순간이 박자 */
-.stage[data-mode="timing"] .layer.target::before { border: 3px dashed var(--gold); opacity: calc(.35 + .4 * var(--ring-op, 0)); }
-.stage[data-mode="timing"] .layer.target::after {
+.stage[data-rhythm="ring"] .layer.target::before { border: 3px dashed var(--gold); opacity: calc(.35 + .4 * var(--ring-op, 0)); }
+.stage[data-rhythm="ring"] .layer.target::after {
   border: 5px solid var(--gold); opacity: var(--ring-op, 0);
   transform: scale(var(--ring-scale, 2));
 }
 .stage[data-mode="timing"][data-judge="perfect"].hit .layer.target .gfx { animation: squash .26s ease-out; }
 .stage[data-mode="timing"][data-judge="miss"].hit .layer.target .gfx,
 .stage[data-mode="timing"][data-judge="missed"].hit .layer.target .gfx { animation: none; }
+.stage[data-mode="timing"][data-judge="missed"].hit .layer.tool,
+.stage[data-mode="timing"][data-judge="empty"].hit .layer.target .gfx { animation: none; }  /* 안 친 박자에 칼이 저절로 내려오지 않게 */
 .fx .pop.judge {
   left: 50%; top: 14%; transform: translateX(-50%);
   font-size: clamp(30px, 10vw, 46px);
@@ -285,9 +287,29 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .fx .pop.judge.perfect { color: var(--danger); font-size: clamp(36px, 12vw, 56px); }
 .fx .pop.judge.good { color: var(--combo); }
 .fx .pop.judge.miss,
-.fx .pop.judge.missed { color: var(--ink-soft); font-size: clamp(22px, 7vw, 30px); }
+.fx .pop.judge.missed,
+.fx .pop.judge.empty { color: var(--ink-soft); font-size: clamp(22px, 7vw, 30px); }
 .fx .pop.judge small { display: block; font-size: .5em; text-align: center; color: var(--ink-soft); }
 #s-play.shake-soft { animation: shakeSoft .14s linear; }
+
+/* 음표 줄(.stage[data-rhythm="lane"], LV4 칼): 오른쪽에서 흘러온 음표가 판정선(왼쪽)에 닿는 순간이 박자 */
+.lane { display: none; }
+.stage[data-rhythm="lane"] .lane {
+  display: block; position: absolute; left: 4%; right: 4%; top: 101%; height: 13%;
+  border-radius: 999px; background: var(--bg-deep); box-shadow: inset 0 2px 0 var(--line); pointer-events: none;
+}
+.lane .hitline {
+  position: absolute; left: 14%; top: -18%; bottom: -18%; width: 6px; margin-left: -3px;
+  border-radius: 3px; background: var(--gold);
+}
+.lane .note {
+  position: absolute; top: 50%; left: calc(14% + var(--x, 1) * 84%);
+  height: 70%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--card); border: 4px solid var(--combo); display: none;
+}
+.lane .note.on { display: block; }
+.stage[data-rhythm="lane"].hit[data-judge="perfect"] .lane .hitline,
+.stage[data-rhythm="lane"].hit[data-judge="good"] .lane .hitline { animation: bump .15s ease-out; }
 
 #s-play.shake-strong { animation: shakeStrong .18s linear; }
 #s-play.shake-crit { animation: shakeStrong .26s linear; }
