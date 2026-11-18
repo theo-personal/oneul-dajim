@@ -226,6 +226,12 @@ const View = (() => {
     el.classList.add(cls);
   }
 
+  /* 진행 막대 + 이름표가 찢어지는 정도(--crack 0~1) */
+  function setProg(ratio) {
+    setBar($('progBar'), ratio);
+    $('stage').style.setProperty('--crack', Math.max(0, Math.min(1, ratio)));
+  }
+
   function setBar(el, ratio) {
     el.style.setProperty('--p', Math.max(0, Math.min(1, ratio)));
   }
@@ -283,6 +289,11 @@ const View = (() => {
     stage.dataset.mode = lv.mode || '';
     stage.classList.remove('holding');
     $('pieces').innerHTML = '';
+    const tag = $('angerTag');                      // 마늘에 붙은 「화나게 한 것」 이름표
+    tag.textContent = d.target || '';
+    tag.hidden = !d.target;
+    stage.style.setProperty('--crack', 0);
+    restartClass(tag, 'fresh');
     const tool = stage.querySelector('.layer.tool');
     tool.style.left = ''; tool.style.top = '';      // 조준 레벨에서 옮긴 포크 자리 되돌림
     if (lv.mode === 'hold') {
@@ -339,7 +350,7 @@ const View = (() => {
   function renderTap(d) {
     const lv = d.level;
     const stage = $('stage');
-    setBar($('progBar'), d.taps / lv.taps);
+    setProg(d.taps / lv.taps);
     if (d.stageChanged) renderGarlic(d.stage, true);
     restartClass(stage, 'hit');
     if (d.critical) restartClass($('s-play'), 'shake-crit');
@@ -412,7 +423,7 @@ const View = (() => {
 
   /* 번갈아 치기: 진행(연속값)·좌우 신호·안내 글자 */
   function renderProgress(d) {
-    setBar($('progBar'), d.taps / d.level.taps);
+    setProg(d.taps / d.level.taps);
     if (d.stageChanged) renderGarlic(d.stage, true);
     if (d.taps >= d.level.taps) $('stage').classList.add('done');
   }
@@ -488,7 +499,7 @@ const View = (() => {
     const R = C.RHYTHM;
     const lv = d.level;
     const stage = $('stage');
-    setBar($('progBar'), d.taps / lv.taps);
+    setProg(d.taps / lv.taps);
     if (d.stageChanged) renderGarlic(d.stage, true);
     if (d.taps >= lv.taps) stage.classList.add('done');
     stage.dataset.judge = d.judge;
@@ -540,7 +551,7 @@ const View = (() => {
 
   /* ---------- 겹침 화면 ---------- */
   /* game.js의 이름 → HTML 패널 */
-  const PANELS = { mission: 'intro', count: 'count', score: 'clear' };
+  const PANELS = { mission: 'intro', count: 'count', score: 'clear', pick: 'pick' };
 
   function autoBar(panelId, seconds) {
     const bar = $(panelId).querySelector('.auto-bar');
@@ -555,6 +566,16 @@ const View = (() => {
   function overlay(panel, d) {
     const o = $('overlay');
     if (!panel) { delete o.dataset.panel; return; }
+    if (panel === 'pick') {                         // 오늘 나를 화나게 한 것 (개선 방향 ⑤)
+      const A = C.ANGER_TARGET;
+      $('pickTitle').textContent = A.title;
+      const opts = d.last && !d.options.includes(d.last) ? [d.last].concat(d.options) : d.options.slice();
+      $('pickList').innerHTML = opts.map((o, i) => '<button class="chip' + (o === d.last ? ' last' : '') + '" data-pick="' + esc(o) + '">' +
+        (i < 9 ? '<small>' + (i + 1) + '</small>' : '') + esc(o) + '</button>').join('');
+      $('pickInput').value = '';
+      $('pickInput').placeholder = A.customPlaceholder;
+      $('pickInput').maxLength = A.maxLength;
+    }
     if (panel === 'mission') {
       const lv = d.level;
       $('introLevel').textContent = 'LEVEL ' + lv.level;
@@ -594,6 +615,8 @@ const View = (() => {
     setGfx(document.querySelector('#s-result .chef .gfx'), 'mascot-happy');
     $('resScore').textContent = d.score.toLocaleString('ko-KR');
     $('resMeta').textContent = d.metaText;
+    $('resTarget').textContent = d.targetLine;     // 「오늘의 상사, 다진 마늘이 됐어요」
+    $('resTarget').hidden = !d.targetLine;
     const badges = [];
     if (d.allClear) badges.push('<span class="badge gold">🏆 6쪽 완주</span>');
     if (d.crits) badges.push('<span class="badge">💥 크리티컬 ' + d.crits + '번</span>');
@@ -661,7 +684,7 @@ const View = (() => {
       d.runs.forEach(r => { best = Math.max(best, r.score); });
       const head = '<div class="day-head">' + fmt(d.day) + (i === 0 ? ' · 오늘' : '') + '<span>' + d.runs.length + '판</span></div>';
       const body = d.runs.length
-        ? d.runs.map(r => '<div class="run"><span class="lv">' + ('완주 ' + (r.level || 0) + '/' + C.LEVELS.length) + '</span><span class="mn">' + esc(r.menu || '메뉴 안 봄') + (r.continued ? ' ♻' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '점</span></div>').join('')
+        ? d.runs.map(r => '<div class="run"><span class="lv">' + ('완주 ' + (r.level || 0) + '/' + C.LEVELS.length) + '</span><span class="mn">' + (r.target ? esc(r.target) + ' → ' : '') + esc(r.menu || '메뉴 안 봄') + (r.continued ? ' ♻' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '점</span></div>').join('')
         : '<div class="none">기록 없음</div>';
       return '<div class="day">' + head + body + '</div>';
     }).join('');
@@ -733,6 +756,16 @@ const View = (() => {
 
     /* PC 스페이스바: 누르고 있기(repeat)는 1번만. 플레이 중에는 버튼이 눌리지 않게 막음 */
     const playing = () => $('app').dataset.screen === 'play';
+    /* 화나게 한 것 고르기: 보기 누르기 / 직접 쓰기 / PC 숫자키 */
+    $('pickList').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) G.pickTarget(b.dataset.pick); });
+    $('pickOwn').addEventListener('submit', e => { e.preventDefault(); if (!G.pickTarget($('pickInput').value)) toast('한 글자 이상 적어 주세요'); });
+    document.addEventListener('keydown', e => {
+      if ($('overlay').dataset.panel !== 'pick' || document.activeElement === $('pickInput')) return;
+      const n = parseInt(e.key, 10);
+      const chips = $('pickList').querySelectorAll('[data-pick]');
+      if (n >= 1 && n <= chips.length) { e.preventDefault(); G.pickTarget(chips[n - 1].dataset.pick); }
+    });
+
     /* PC 방향키·A·D: 번갈아 치기 레벨에서만 왼쪽·오른쪽 */
     const SIDE = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R' };
     document.addEventListener('keydown', e => {
@@ -742,7 +775,7 @@ const View = (() => {
     });
     document.addEventListener('keydown', e => {
       if (e.code !== 'Space' && e.key !== ' ') return;
-      if (!playing()) return;
+      if (!playing() || e.target.tagName === 'INPUT') return;   // 직접 쓰기 칸에서는 띄어쓰기 그대로
       e.preventDefault();
       if (e.repeat) return;
       G.tap(e.timeStamp);  // 리듬 판정은 키를 누른 순간 기준

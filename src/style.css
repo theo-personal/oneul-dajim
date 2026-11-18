@@ -432,6 +432,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #overlay[data-panel="intro"] #pIntro,
 #overlay[data-panel="count"] #pCount,
 #overlay[data-panel="clear"] #pClear,
+#overlay[data-panel="pick"] #pPick { display: flex; }   /* 지금 겹침 화면만 보이게 (FAIL 정리 때 실수로 지웠다가 복구, 2026-11-19) */
 .panel {
   flex-direction: column; align-items: center; gap: 8px;
   width: min(100%, 340px); padding: 26px 22px;
@@ -447,6 +448,39 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #pClear .next-lv { margin-top: 14px; display: grid; gap: 6px; justify-items: center; }
 #pClear .next-lv .mission { font-size: 22px; }
 .mission::before { content: '미션: '; color: var(--accent-dark); }
+.mission.no-label::before { content: none; }
+
+/* 오늘 나를 화나게 한 것 고르기 (#pPick) */
+.pick-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 6px 0 4px; }
+.chip {
+  padding: 9px 14px; border: 0; border-radius: 999px; background: var(--bg); color: var(--ink);
+  font: 600 15px var(--font-body); cursor: pointer; box-shadow: 0 2px 0 var(--line);
+}
+.chip small { margin-right: 6px; font-size: 11px; color: var(--ink-soft); }
+.chip.last { background: var(--gold); }
+.chip:active { transform: translateY(2px); box-shadow: none; }
+.pick-own { display: flex; gap: 8px; width: 100%; }
+.pick-own input {
+  flex: 1; min-width: 0; padding: 10px 14px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); font: 15px var(--font-body);
+}
+
+/* 마늘에 붙은 이름표 (#angerTag): 다질수록(--crack 0~1) 기울고 찢어지고 흐려짐, 다 다지면 날아감 */
+.anger-tag {
+  position: absolute; left: 50%; top: 4%; z-index: 3; pointer-events: none;
+  padding: 6px 16px; border-radius: 10px; background: var(--danger); color: #fff;
+  font-family: var(--font-title); font-size: clamp(18px, 5.5vw, 24px); white-space: nowrap;
+  box-shadow: 0 4px 0 rgba(74,52,38,.2);
+  transform: translateX(-50%) rotate(calc(var(--crack, 0) * -16deg)) scale(calc(1 - var(--crack, 0) * .15));
+  opacity: calc(1 - var(--crack, 0) * .55);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--crack, 0) * 45%), calc(70% - var(--crack, 0) * 20%) 100%, calc(45% + var(--crack, 0) * 10%) calc(100% - var(--crack, 0) * 60%), 0 100%);
+  transition: transform .12s ease-out, opacity .12s, clip-path .12s;
+}
+.anger-tag[hidden] { display: none; }
+.anger-tag.fresh { animation: tagIn .3s ease-out; }
+.stage.done .anger-tag { animation: tagOff .45s ease-in forwards; }
+@keyframes tagIn { from { transform: translateX(-50%) scale(.4) rotate(8deg); opacity: 0; } }
+@keyframes tagOff { to { transform: translate(-50%, -160%) rotate(-40deg) scale(.6); opacity: 0; } }
 /* 팝업이 자동으로 넘어가기까지 남은 시간 (--dur은 view.js가 config 값으로 넣음) */
 .auto-bar { width: 70%; height: 5px; margin-top: 8px; border-radius: 99px; background: var(--bg-deep); overflow: hidden; }
 .auto-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
@@ -510,6 +544,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .badge { padding: 5px 11px; border-radius: 999px; background: var(--bg); font-size: 12px; font-weight: 700; }
 .badge.gold { background: var(--gold); }
 .res-rank { font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.res-target { margin: 0; font-family: var(--font-title); font-size: 20px; color: var(--danger); word-break: keep-all; }
+.res-target[hidden] { display: none; }
 .res-rank b { color: var(--accent-dark); }
 #dinnerCard {
   width: 100%; padding: 18px 16px 16px; margin-bottom: 8px;

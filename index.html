@@ -373,6 +373,7 @@
       <div class="layer tool gfx"></div>
       <div class="layer fx" id="fx"></div>
       <div class="pieces" id="pieces" aria-hidden="true"></div>
+      <div class="anger-tag" id="angerTag" aria-hidden="true" hidden></div>
       <div class="lane" id="lane" aria-hidden="true"></div>
       <div class="holdbar" id="holdBar" aria-hidden="true"><i class="zone"></i><i class="sweet"></i><b class="fill"></b></div>
     </div>
@@ -397,6 +398,7 @@
           <div class="menu-art"><div class="gfx" id="menuGfx"></div></div>
           <p id="menuPs"></p>
         </div>
+        <p class="res-target" id="resTarget" hidden></p>
         <div class="eyebrow">오늘의 다짐 기록</div>
         <div class="res-score"><b id="resScore">0</b>점</div>
         <div class="res-meta" id="resMeta"></div>
@@ -436,6 +438,12 @@
       <div class="mission" id="introMission">미션</div>
       <p class="sub" id="introTaste"></p>
       <div class="auto-bar" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="panel" id="pPick">
+      <div class="mission no-label" id="pickTitle">오늘 나를 화나게 한 것은?</div>
+      <div class="pick-list" id="pickList"></div>
+      <form class="pick-own" id="pickOwn"><input id="pickInput" maxlength="8" autocomplete="off"><button class="btn btn-primary sm" type="submit">이걸로</button></form>
+      <p class="tiny" id="pickHint">고르면 마늘에 이름표가 붙어요 · PC는 숫자키로도</p>
     </div>
     <div class="panel count" id="pCount"><div class="num" id="countNum">3</div><p class="sub" id="countNote">준비!</p></div>
     <div class="panel" id="pClear">

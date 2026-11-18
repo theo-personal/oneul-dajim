@@ -160,6 +160,17 @@ const CONFIG = {
     { at: 1,    name: '다진 마늘 완성', image: 'garlic-stage4' }
   ],
 
+  /* ---------- 오늘 나를 화나게 한 것 (개선 방향 ⑤ — 2026-11-18 사용자 결정) ----------
+   * 판을 시작할 때 고르면 마늘에 이름표가 붙고, 다질수록 찢어짐. 결과 화면·공유 문구에 들어감.
+   * 고른 글자는 이 기기(localStorage)에만 저장, 사용자가 직접 공유할 때만 밖으로 나감. */
+  ANGER_TARGET: {
+    title: '오늘 나를 화나게 한 것은?',
+    options: ['상사', '야근', '지하철', '고객', '회의', '월요일', '나 자신'],   // PC는 숫자키 1~7
+    maxLength: 8,                // 직접 쓰기 최대 글자 수
+    customPlaceholder: '직접 쓰기 (8자까지)',
+    resultLine: '오늘의 {target}, 다진 마늘이 됐어요'
+  },
+
   /* ---------- 화 게이지 (기획서 2-4) ----------
    * 100에서 시작, 레벨을 깰 때마다 그 도구의 relief만큼 줄어듦 (6레벨 합계 107) */
   ANGER: { start: 100 },
@@ -274,10 +285,10 @@ const CONFIG = {
 
   /* ---------- 공유와 이미지 저장 (기획서 3-4, 4장, 7-1) ----------
    * 모바일: 기기 공유 바텀시트 / PC: 링크 복사 + "링크 복사 완료!" (카카오 SDK 안 씀)
-   * {score} {level} {relief} {menu} 는 실제 값으로 바뀜 */
+   * {score} {level} {relief} {menu} {target} 는 실제 값으로 바뀜 */
   SHARE: {
     title: '오늘도 다짐',
-    resultText: '오늘 마늘 다지고 화 {relief}% 풀었어요. {score}점! 저녁은 {menu}.',
+    resultText: '오늘의 {target}, 마늘처럼 다졌어요. 화 {relief}% 풀고 {score}점! 저녁은 {menu}.',
     copiedToast: '링크 복사 완료!',
     // 메뉴 카드 이미지 (px): 메뉴명, 한 줄 PS, 점수
     card: {

@@ -98,7 +98,21 @@ const Game = (() => {
     View.blurAll();
     View.show('play');
     View.renderCombo(comboView(false));
+    // 먼저 「오늘 나를 화나게 한 것」을 고르고 시작 (개선 방향 ⑤)
+    S.phase = 'pick';
+    View.overlay('pick', { options: C.ANGER_TARGET.options, last: Store.get('angerTarget', null) });
+  }
+
+  /* 화나게 한 것 고르기: 보기 또는 직접 쓴 글자. 비었거나 너무 길면 null(다시 고르기) */
+  function pickTarget(raw) {
+    if (S.phase !== 'pick') return false;
+    const t = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!t || [...t].length > C.ANGER_TARGET.maxLength) return false;
+    S.run.target = t;
+    Store.set('angerTarget', t);
+    View.overlay(null);
     startLevel();
+    return true;
   }
 
   function level() { return LEVELS[S.run.index]; }
@@ -127,7 +141,7 @@ const Game = (() => {
       for (let i = 0; i < ch.pieces; i++) spawnPiece(ch.size, ch.area[0] + (ch.area[2] - ch.area[0]) * (i + 0.5) / ch.pieces, (ch.area[1] + ch.area[3]) / 2);
     }
     if (lv.mode === 'alt') { S.lv.chart = C.ALT[lv.chart]; S.lv.alt = { last: null, side: null, rate: 0, zone: 'slow', frameAt: 0, cueAt: 0 }; }
-    View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
+    View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger, target: S.run.target });
     if (!intro) { View.overlay(null); beginPlay(); return; }
     S.phase = 'mission';
     View.overlay('mission', { level: lv, seconds: C.TIMING.missionPopupSeconds });
@@ -590,6 +604,8 @@ const Game = (() => {
     const metaText = '완주 ' + run.cleared + '/' + LEVELS.length + ' · 화 ' + relief + '% 해소';
     return {
       score: run.score, relief, metaText,
+      target: run.target || '',
+      targetLine: run.target ? C.ANGER_TARGET.resultLine.replace('{target}', run.target) : '',
       allClear: run.cleared === LEVELS.length,
       crits: run.crits,
       nick: Records.nickText(),
@@ -614,7 +630,8 @@ const Game = (() => {
       score: run.score,
       level: run.cleared,
       relief: reliefPercent(run),
-      menu: S.menu.menu.name
+      menu: S.menu.menu.name,
+      target: run.target || ''
     });
     View.show('result');
     View.renderResult(resultData());
@@ -624,7 +641,7 @@ const Game = (() => {
   async function shareResult() {
     if (!S.record) return;
     const d = resultData();
-    const res = await Share.share(Share.resultText({ score: d.score.toLocaleString('ko-KR'), relief: d.relief, menu: d.menu.name, level: S.run.cleared }));
+    const res = await Share.share(Share.resultText({ score: d.score.toLocaleString('ko-KR'), relief: d.relief, menu: d.menu.name, level: S.run.cleared, target: d.target || '하루' }));
     if (res.method === 'copy') View.toast(C.SHARE.copiedToast);
   }
 
@@ -632,7 +649,7 @@ const Game = (() => {
     if (!S.record) return;
     const d = resultData();
     const ok = await Share.saveImage({
-      score: d.score, metaText: d.metaText, nick: d.nick,
+      score: d.score, metaText: d.metaText, targetLine: d.targetLine, nick: d.nick,
       menu: d.menu.name, menuGroup: d.menuGroup, menuPs: d.menu.ps,
       menuArtSrc: await View.gfxSource(d.menu.image)
     });
@@ -681,7 +698,7 @@ const Game = (() => {
   }
 
   const api = {
-    start, tap, release, quit, pause, resume, shareResult, saveImage, retry, home,
+    start, pickTarget, tap, release, quit, pause, resume, shareResult, saveImage, retry, home,
     openBoard, openHistory, clearHistory, editNick, saveNick, resetPlays,
     get state() { return S; } // 개발자 도구에서 확인용
   };

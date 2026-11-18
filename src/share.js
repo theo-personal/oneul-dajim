@@ -148,6 +148,10 @@ const Share = (() => {
     ctx.fillStyle = soft;
     ctx.font = `${F.meta}px ${body}`;
     ctx.fillText(r.metaText, W / 2, y);
+    if (r.targetLine) {                             // 「오늘의 상사, 다진 마늘이 됐어요」
+      y += F.meta * K.lineGap;
+      ctx.fillText(r.targetLine, W / 2, y);
+    }
 
     ctx.fillStyle = soft;
     ctx.font = `${F.foot}px ${body}`;
