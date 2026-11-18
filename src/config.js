@@ -28,28 +28,32 @@ const CONFIG = {
   LEVELS: [
     { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '버튼만 누르면 끝! 가볍게 몸 풀자',  taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer' },
     { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '손잡이 돌리듯 쉬지 말고 연타!',     taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer' },
-    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 5.8, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
-    { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 6.2, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
+    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
+    { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
     { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong' },
     { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '최종 보스! 끝까지 찔러라!',         taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork' }
   ],
 
   /* ---------- 타이밍 레벨 (개선 방향 7장 — 리듬게임식 판정) ----------
    * mode: 'timing' 인 레벨은 연타 대신 악보(charts[레벨의 chart])의 박자에 맞춰 칩니다.
-   * 악보 pattern: 한 글자 = step초. 'x'는 박자, '.'는 쉼. 첫 글자 시각 = leadIn.
+   * 악보 pattern: 한 글자 = step초. 'x'는 박자, '.'는 쉼. 첫 글자 시각 = countIn × beat(카운트 뒤).
+   * 바탕 드럼: beat마다 킥(마디 첫 박은 세게), hats면 엇박에 하이햇. 카운트 박자에는 딸깍 + 숫자.
+   * 소리는 오디오 시계로 미리 예약해 박자에 정확히 맞춤(voices = 합성 악기).
    * 박자는 멈추지 않습니다(맞는 순간 멈춤은 화면만). 가장 가까운 박자 앞뒤 judge초 안의 탭만 판정,
    * 밖의 탭은 「헛손질」(power.empty만큼 진행이 깎이고 콤보가 끊김 — 마구 연타 방지). 치지 않고 지나간 박자는 「놓침」. 판정마다 power만큼 진행(레벨 taps를 채우면 완주).
    * perfect는 점수에서 크리티컬과 같은 보너스를 받습니다(CRITICAL.bonusPerLevel).
    * view: 'ring' = 마늘 위로 줄어드는 고리(절구) / 'lane' = 오른쪽에서 흘러오는 음표 줄(칼) */
   RHYTHM: {
     charts: {
-      mortar: {                  // LV3 절구 「쿵!」: 느리고 무거운 일정 박자(80BPM) — 5.8초 안에 7박
-        view: 'ring', leadIn: 0.9, step: 0.75, pattern: 'xxxxxxx',
+      mortar: {                  // LV3 절구 「쿵!」: 느리고 무거운 일정 박자(80BPM) — 카운트 2박(1.5초) 뒤 7박, 마지막 6.0초
+        view: 'ring', beat: 0.75, countIn: 2, step: 0.75, pattern: 'xxxxxxx',
+        hats: false, hit: 'thump',                       // 바탕 드럼에 하이햇 없음, 치는 소리 = 쿵
         perfect: 0.06, good: 0.13, judge: 0.22,
         power: { perfect: 3, good: 2, miss: 0, empty: -1 }  // 14 = 완벽 5번 또는 완벽 3·좋아 3. empty = 박자 밖 헛손질
       },
-      knife: {                   // LV4 칼 「다져!」: 빠른 패턴(120BPM 8분음표) — 6.2초 안에 13박
-        view: 'lane', leadIn: 1.0, step: 0.25,
+      knife: {                   // LV4 칼 「다져!」: 빠른 패턴(120BPM 8분음표) — 카운트 한 마디(4박 2초) 뒤 13박, 마지막 7.0초
+        view: 'lane', beat: 0.5, countIn: 4, step: 0.25,
+        hats: true, hit: 'chop',                         // 바탕 드럼에 하이햇(엇박), 치는 소리 = 탁
         pattern: 'x.x.x.x.' + 'x.x.xxx.' + 'xxx.x',      // 탁 탁 탁 탁 / 탁 탁 탁탁탁 / 탁탁탁 탁
         perfect: 0.045, good: 0.09, judge: 0.12,         // 박자 간격(0.25)의 절반보다 좁게
         power: { perfect: 2, good: 1.6, miss: 0, empty: -1 },  // 20칸: 완벽만이면 10박, 모두 좋아여도 13박(20.8)이면 완주. 헛손질은 -1(마구 연타 방지)
@@ -59,17 +63,24 @@ const CONFIG = {
     inputOffsetMs: 0,            // 기기 지연 보정(+면 탭을 그만큼 일찍 친 것으로 봄)
     holdMs: { perfect: 90, good: 40 },         // 맞는 순간 공이가 바닥에 붙어 있는 시간(화면만)
     vibrateMs: { perfect: 45, good: 18, miss: 0 },
-    tones: {                     // 효과음 파일이 없을 때 합성음 (높낮이는 ±pitchJitter 무작위)
-      perfect: { freq: 70,  seconds: 0.16, volume: 0.35 },
-      good:    { freq: 110, seconds: 0.10, volume: 0.22 },
-      miss:    { freq: 320, seconds: 0.05, volume: 0.08 },
-      tick:    { freq: 880, seconds: 0.03, volume: 0.05 }   // 박자마다 작은 안내 소리
+    voices: {                    // 합성 악기 (효과음 파일 없이 Web Audio로)
+      kick:  { type: 'tone',  from: 150, to: 45,  seconds: 0.18 },   // 바탕 박자 「쿵」
+      click: { type: 'tone',  from: 1500, to: 1500, seconds: 0.04 }, // 카운트 「딸깍」
+      hat:   { type: 'noise', filter: 'highpass', freq: 7000, seconds: 0.035 },  // 엇박 「치」
+      chop:  { type: 'noise', filter: 'bandpass', freq: 2400, q: 1.2, seconds: 0.07 },  // 칼 「탁」
+      thump: { type: 'tone',  from: 110, to: 38,  seconds: 0.28, noise: 0.5 },  // 절구 「쿵」(묵직한 저음 + 잡음)
+      miss:  { type: 'tone',  from: 320, to: 260, seconds: 0.05 }
     },
-    pitchJitter: 0.1,
+    volume: {                    // 소리 크기
+      kick: 0.22, accent: 0.34, click: 0.18, hat: 0.07,
+      hit: { perfect: 0.55, good: 0.38 }, miss: 0.08
+    },
+    pitchJitter: 0.08,           // 치는 소리 높낮이 ±무작위 (같은 소리 반복이 덜 기계적으로)
     crumbs: { perfect: 9, good: 3, miss: 0 },  // 튀는 마늘 조각 수
     ringScale: 2.2,              // (ring) 다가오는 고리의 처음 크기(마늘 기준 배수) → 박자 순간 1배
     pestleRise: 0.3,             // (ring) 박자 뒤 공이가 올라가는 구간(박자 간격 대비). 나머지는 가속하며 떨어짐
-    words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요' }
+    words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요' },
+    countWords: ['하나', '둘', '셋', '넷']   // 카운트 박자에 띄우는 글자
   },
 
   /* ---------- 다져지는 단계 (기획서 2-3) ----------

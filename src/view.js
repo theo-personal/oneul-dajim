@@ -122,11 +122,65 @@ const View = (() => {
       cache[name] = a;
       return a;
     }
+    /* 합성 악기 (CONFIG.RHYTHM.voices). when = 오디오 시계 시각. 예약한 소리는 stopAll()로 끌 수 있게 기억 */
+    let noiseBuf = null;
+    const live = new Set();
+    function ac() {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    function track(node, end) { live.add(node); node.onended = () => live.delete(node); node.stop(end); }
+    function voice(name, when, vol, jitter) {
+      const v = C.RHYTHM.voices[name];
+      if (!v) return;
+      const c = ac();
+      const j = 1 + (Math.random() * 2 - 1) * (jitter || 0);
+      const g = c.createGain();
+      g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(vol / 200, when + v.seconds);
+      g.connect(c.destination);
+      if (v.type === 'tone') {
+        const o = c.createOscillator();
+        o.frequency.setValueAtTime(v.from * j, when);
+        o.frequency.exponentialRampToValueAtTime(v.to * j, when + v.seconds);
+        o.connect(g); o.start(when); track(o, when + v.seconds);
+      }
+      if (v.type === 'noise' || v.noise) {
+        if (!noiseBuf) {
+          noiseBuf = c.createBuffer(1, c.sampleRate / 2, c.sampleRate);
+          const d = noiseBuf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        const n = c.createBufferSource();
+        n.buffer = noiseBuf;
+        const f = c.createBiquadFilter();
+        f.type = v.filter || 'lowpass';
+        f.frequency.value = (v.freq || 400) * j;
+        if (v.q) f.Q.value = v.q;
+        const ng = c.createGain();
+        ng.gain.value = v.type === 'noise' ? 1 : v.noise;
+        n.connect(f).connect(ng).connect(g); n.start(when); track(n, when + v.seconds);
+      }
+    }
+
     return {
       get on() { return on; },
       toggle() { on = !on; Store.set('sound', on); return on; },
       preload(names) { names.forEach(load); },
       tone(opt) { if (on) tone(opt); },
+      /* 지금 바로 한 번 (치는 소리) */
+      hit(name, vol, jitter) { if (!on) return; try { voice(name, ac().currentTime, vol, jitter); } catch (e) { /* 소리 없이 진행 */ } },
+      /* 바탕 드럼 예약: ev = [{ at: 지금부터 초, voice, vol }] */
+      schedule(ev) {
+        if (!on) return;
+        try {
+          const c = ac();
+          const lat = c.outputLatency || c.baseLatency || 0;   // 스피커까지 늦는 만큼 당겨서 예약 → 화면 박자와 소리가 같은 순간
+          ev.forEach(e => voice(e.voice, Math.max(c.currentTime, c.currentTime + e.at - lat), e.vol));
+        } catch (e) { /* 소리 없이 진행 */ }
+      },
+      stopAll() { live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
       play(name, fallback) {
         if (!on) return;
         const a = load(name);
@@ -296,7 +350,18 @@ const View = (() => {
     stage.style.setProperty('--ring-scale', ringScale);
     stage.style.setProperty('--ring-op', ringOp);
   }
-  function tick() { Sound.tone(C.RHYTHM.tones.tick); }
+  /* 박자 맥박: 판정선·고리가 박자마다 한 번 뛰고, 카운트 박자에는 「하나 둘 셋 넷」 */
+  function beat(i, countIn) {
+    const stage = $('stage');
+    restartClass(stage, 'pulse');
+    if (i < countIn) {
+      const w = C.RHYTHM.countWords;
+      const pop = document.createElement('span');
+      pop.className = 'pop judge count';
+      pop.textContent = w[(i + w.length - countIn) % w.length];   // 2박 카운트면 「셋 넷」
+      $('fx').appendChild(pop);
+    }
+  }
 
   /* 음표 줄: xs[k] = 박자 k까지 남은 거리(0=판정선, 1=오른쪽 끝). next보다 앞의 박자는 판정이 끝나 숨김 */
   function renderLane(xs, next, done) {
@@ -343,7 +408,9 @@ const View = (() => {
     }
     const ms = R.vibrateMs[d.judge];
     if (ms && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* 진동 없음 */ } }
-    if (R.tones[d.judge]) Sound.tone(Object.assign({ jitter: R.pitchJitter }, R.tones[d.judge]));
+    const ch = R.charts[lv.chart];
+    if (d.judge === 'perfect' || d.judge === 'good') Sound.hit(ch.hit, R.volume.hit[d.judge], R.pitchJitter);
+    else if (d.judge === 'miss' || d.judge === 'empty') Sound.hit('miss', R.volume.miss);
     while (fx.children.length > 40) fx.firstChild.remove();
   }
 
@@ -594,7 +661,8 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, tick, renderLane,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane,
+    schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };

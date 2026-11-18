@@ -106,12 +106,13 @@ const Game = (() => {
   function startLevel(intro = true) {
     clearTimers();
     S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0,
-             nextBeat: 0, holdUntil: 0, lastTick: -1, chart: null, notes: [] };  // 이 다섯은 타이밍 레벨 전용
+             nextBeat: 0, holdUntil: 0, lastBeat: -1, chart: null, notes: [] };  // 이 다섯은 타이밍 레벨 전용
     const lv = level();
     if (lv.mode === 'timing') {
       const ch = C.RHYTHM.charts[lv.chart];
       S.lv.chart = ch;
-      [...ch.pattern].forEach((c, i) => { if (c === 'x') S.lv.notes.push(ch.leadIn + i * ch.step); });
+      const lead = ch.countIn * ch.beat;                 // 카운트가 끝나는 순간 악보 시작
+      [...ch.pattern].forEach((c, i) => { if (c === 'x') S.lv.notes.push(lead + i * ch.step); });
     }
     View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
     if (!intro) { View.overlay(null); beginPlay(); return; }
@@ -151,7 +152,23 @@ const Game = (() => {
     const now = performance.now();
     S.lv.startedAt = now;
     S.lv.lastTapAt = now - S.run.comboGap * MS; // 팝업 동안 멈춘 시간은 콤보 간격에 안 넣음
+    if (level().mode === 'timing') scheduleGroove();
     loop();
+  }
+
+  /* 바탕 드럼을 오디오 시계로 미리 예약 (지금 시각부터 제한시간까지). 일시정지·레벨 끝에 View.stopGroove() */
+  function scheduleGroove() {
+    const ch = S.lv.chart, V = C.RHYTHM.volume;
+    const t = elapsed(), lim = level().timeLimit, ev = [];
+    for (let i = 0; i * ch.beat <= lim; i++) {
+      const b = i * ch.beat;
+      const counting = i < ch.countIn;
+      const accent = !counting && (i - ch.countIn) % 4 === 0;   // 마디 첫 박
+      if (b >= t) ev.push({ at: b - t, voice: counting ? 'click' : 'kick', vol: counting ? V.click : accent ? V.accent : V.kick });
+      const h = b + ch.beat / 2;
+      if (ch.hats && !counting && h >= t && h <= lim) ev.push({ at: h - t, voice: 'hat', vol: V.hat });
+    }
+    View.schedule(ev);
   }
 
   function elapsed() {
@@ -291,7 +308,8 @@ const Game = (() => {
       S.lv.nextBeat += 1;
       judgeBeat(lv, 'missed', 0);
     }
-    while (t >= noteTime(S.lv.lastTick + 1)) { S.lv.lastTick += 1; View.tick(); }
+    const bi = Math.floor(t / ch.beat);                // 박자 맥박(화면): 카운트 박자면 숫자
+    if (bi > S.lv.lastBeat) { S.lv.lastBeat = bi; View.beat(bi, ch.countIn); }
     const done = S.lv.taps >= lv.taps;
 
     if (ch.view === 'lane') {
@@ -299,7 +317,7 @@ const Game = (() => {
       return;
     }
     // ring: 공이는 박자 직후 올라갔다가(pestleRise 구간) 가속하며 떨어져 다음 박자에 바닥
-    const x = (t - ch.leadIn) / ch.step;
+    const x = (t - ch.countIn * ch.beat) / ch.step;
     const u = x >= 0 ? x - Math.floor(x) : Math.max(R.pestleRise, 1 + x);
     let pestle = u < R.pestleRise
       ? 1 - (1 - Math.pow(1 - u / R.pestleRise, 2))
@@ -318,6 +336,7 @@ const Game = (() => {
     freezeComboGap();
     S.phase = 'score';
     cancelAnimationFrame(S.raf);
+    View.stopGroove();
 
     const speed = S.lv.taps / t;
     const mult = C.COMBO.tiers[S.lv.bestTier].mult;
@@ -378,6 +397,7 @@ const Game = (() => {
   /* ---------- 일시정지 (기획서 3-5 앱 이탈) ---------- */
   function pause() {
     if (S.phase === 'play') {
+      View.stopGroove();
       freezeComboGap();
       S.lv.elapsedBefore = elapsed();
       clearTimers();
