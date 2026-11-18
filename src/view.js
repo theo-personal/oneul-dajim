@@ -350,10 +350,17 @@ const View = (() => {
     const words = lv.sound.split(' ');
     const pop = document.createElement('span');
     pop.className = 'pop';
-    pop.textContent = words[(d.taps - 1) % words.length];
+    pop.textContent = words[(d.hits - 1) % words.length];   // 진행량이 소수일 수 있어 친 횟수로 고름
     pop.style.setProperty('--rx', Math.random());
     pop.style.setProperty('--ry', Math.random());
     fx.appendChild(pop);
+    if (d.rushUp) {                                 // 연타 레벨: 러시 구간에 들어선 순간
+      const rush = document.createElement('span');
+      rush.className = 'pop judge perfect';
+      rush.textContent = C.RHYTHM.words.rush;
+      fx.appendChild(rush);
+      restartClass($('s-play'), 'shake-crit');
+    }
     if (d.critical) {
       const crit = document.createElement('span');
       crit.className = 'pop crit';

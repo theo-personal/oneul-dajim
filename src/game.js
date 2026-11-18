@@ -257,7 +257,19 @@ const Game = (() => {
     // 크리티컬: 확률로 터지고, 그 탭은 tapValue탭으로 인정
     const critical = Math.random() < C.CRITICAL.chance;
     if (critical) { S.lv.crits += 1; run.crits += 1; }
-    S.lv.taps = Math.min(lv.taps, S.lv.taps + (critical ? C.CRITICAL.tapValue : 1));
+    // 연타 레벨(MASH): 입력 기기별 진행량 × 러시 배수 (개선 방향 7장, 테스트 의견 T1)
+    let value = critical ? C.CRITICAL.tapValue : 1;
+    let rushUp = false;
+    if (lv.mode === 'mash') {
+      const M = C.MASH[lv.chart];
+      const input = pos ? (pos.touch ? 'touch' : 'mouse') : 'key';
+      const rush = M.rush.filter(r => run.combo >= r.combo).pop();
+      const prevRush = M.rush.filter(r => run.combo - 1 >= r.combo).pop();
+      rushUp = !!rush && rush !== prevRush;
+      value *= M.power[input] * (rush ? rush.mult : 1);
+    }
+    S.lv.hits = (S.lv.hits || 0) + 1;
+    S.lv.taps = Math.min(lv.taps, S.lv.taps + value);
 
     const ratio = S.lv.taps / lv.taps;
     let stage = 0;
@@ -265,7 +277,7 @@ const Game = (() => {
     const stageChanged = stage !== S.lv.stage;
     S.lv.stage = stage;
 
-    View.renderTap({ level: lv, taps: S.lv.taps, stage, stageChanged, critical });
+    View.renderTap({ level: lv, taps: S.lv.taps, hits: S.lv.hits, stage, stageChanged, critical, rushUp });
     View.renderCombo(comboView(true, tier > before));
 
     if (S.lv.taps >= lv.taps) clear(true);

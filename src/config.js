@@ -31,7 +31,7 @@ const CONFIG = {
     { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '왼쪽·오른쪽 번갈아 일정하게 돌려!', taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer', mode: 'alt', chart: 'crank' },
     { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
     { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
-    { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong' },
+    { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong', mode: 'mash', chart: 'fist' },
     { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '굴러다니는 조각을 콕! (PC는 마우스)', taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork', mode: 'aim', chart: 'fork' }
   ],
 
@@ -85,7 +85,8 @@ const CONFIG = {
     words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요',
              weak: '약해요', overheat: '과열!',    // 길게 누르기(HOLD) 레벨
              inZone: '좋아요!', slow: '느려요', fast: '너무 빨라요', same: '반대쪽!',   // 번갈아 치기(ALT) 레벨
-             stab: '콕!', aimMiss: '헛찌름' },                                          // 조준(AIM) 레벨
+             stab: '콕!', aimMiss: '헛찌름',                                           // 조준(AIM) 레벨
+             rush: '러시!' },                                                          // 연타(MASH) 레벨                                          // 조준(AIM) 레벨
     countWords: ['하나', '둘', '셋', '넷']   // 카운트 박자에 띄우는 글자
   },
 
@@ -118,6 +119,17 @@ const CONFIG = {
       slowCueSeconds: 0.8,       // 치고 있는데 계속 느리면 이 간격마다 「느려요」
       hit: 'ratchet',            // 한 번 칠 때 「드륵」
       motor: { from: 70, to: 230, volume: 0.05 }  // 초록 구간에서 도는 소리
+    }
+  },
+
+  /* ---------- 연타 레벨 (개선 방향 7장 — LV5 맨주먹 「패!」, 카타르시스 정점) ----------
+   * mode: 'mash' 인 레벨은 연타 그대로. 다만 한 번 칠 때 진행량을 입력 기기별로 다르게
+   * (키보드 연타가 터치보다 훨씬 빨라 「너무 쉽다」가 나왔음 — 테스트 의견 T1),
+   * 콤보가 rush.combo 이상이면 한 방 진행량에 rush.mult를 곱함(몰아칠수록 시원하게). */
+  MASH: {
+    fist: {
+      power: { touch: 1, mouse: 0.85, key: 0.65 },   // 26칸 = 터치 26번 / 마우스 약 31번 / 키보드 40번 (러시 전)
+      rush: [ { combo: 20, mult: 1.25 }, { combo: 40, mult: 1.5 } ]
     }
   },
 
