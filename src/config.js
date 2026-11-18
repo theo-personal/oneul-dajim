@@ -34,27 +34,33 @@ const CONFIG = {
     { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '최종 보스! 끝까지 찔러라!',         taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork' }
   ],
 
-  /* ---------- 타이밍 레벨 (개선 방향 7장 — 시험작: LV3 절구) ----------
-   * mode: 'timing' 인 레벨은 연타 대신 「공이가 바닥에 닿는 순간」 맞춰 칩니다.
-   * 공이는 periodSeconds마다 한 번 오르내리고, 한 번 내려올 때 판정은 1번(첫 탭)만.
-   * 판정마다 power만큼 진행(레벨의 taps를 채우면 클리어). 연타하면 첫 탭이 빗나가서 손해.
+  /* ---------- 타이밍 레벨 (개선 방향 7장 — 시험작: LV3 절구, 리듬게임식 판정) ----------
+   * mode: 'timing' 인 레벨은 연타 대신 박자에 맞춰 칩니다.
+   * 박자 시각 = leadInSeconds + k × periodSeconds. 박자는 멈추지 않습니다(맞는 순간 멈춤은 화면만).
+   * 박자 앞뒤 judgeSeconds 안의 탭만 판정, 밖의 탭은 무시. 치지 않고 지나간 박자는 「놓침」.
+   * 판정마다 power만큼 진행(레벨의 taps를 채우면 클리어).
    * perfect는 점수에서 크리티컬과 같은 보너스를 받습니다(CRITICAL.bonusPerLevel). */
   RHYTHM: {
-    periodSeconds: 0.8,          // 공이 한 번 오르내리는 시간 → 5.8초에 바닥 7번
-    perfectSeconds: 0.07,        // 바닥 순간 앞뒤 이 안이면 완벽
-    goodSeconds: 0.15,           // 이 안이면 좋아, 밖이면 빗나감
+    periodSeconds: 0.75,         // 박자 간격(80BPM)
+    leadInSeconds: 0.9,          // 첫 박자까지 준비 시간 → 5.8초 안에 박자 7번(0.9 ~ 5.4초)
+    perfectSeconds: 0.06,        // 박자 앞뒤 이 안이면 완벽
+    goodSeconds: 0.13,           // 이 안이면 좋아
+    judgeSeconds: 0.22,          // 이 안이면 판정(그 밖은 빗나감), 이 밖의 탭은 무시
+    inputOffsetMs: 0,            // 기기 지연 보정(+면 탭을 그만큼 일찍 친 것으로 봄)
     power: { perfect: 3, good: 2, miss: 0 },   // 14 = 완벽 5번 또는 완벽 3·좋아 3
-    hitstopMs: { perfect: 90, good: 40 },      // 맞는 순간 멈춤(묵직함)
+    holdMs: { perfect: 90, good: 40 },         // 맞는 순간 공이가 바닥에 붙어 있는 시간(화면만)
     vibrateMs: { perfect: 45, good: 18, miss: 0 },
     tones: {                     // 효과음 파일이 없을 때 합성음 (높낮이는 ±pitchJitter 무작위)
       perfect: { freq: 70,  seconds: 0.16, volume: 0.35 },
       good:    { freq: 110, seconds: 0.10, volume: 0.22 },
-      miss:    { freq: 320, seconds: 0.05, volume: 0.08 }
+      miss:    { freq: 320, seconds: 0.05, volume: 0.08 },
+      tick:    { freq: 880, seconds: 0.03, volume: 0.05 }   // 박자마다 작은 소리
     },
     pitchJitter: 0.1,
     crumbs: { perfect: 9, good: 3, miss: 0 },  // 튀는 마늘 조각 수
-    nearSeconds: 0.3,            // 바닥 순간 이 시간 전부터 마늘 둘레 신호 고리가 밝아짐
-    words: { perfect: '완벽!', good: '좋아', miss: '빗나감' }
+    ringScale: 2.2,              // 다가오는 고리의 처음 크기(마늘 기준 배수) → 박자 순간 1배
+    pestleRise: 0.3,             // 박자 뒤 공이가 올라가는 구간(박자 간격 대비). 나머지는 가속하며 떨어짐
+    words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', early: '빨라요', late: '늦어요' }
   },
 
   /* ---------- 다져지는 단계 (기획서 2-3) ----------

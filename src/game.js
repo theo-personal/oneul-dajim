@@ -103,7 +103,7 @@ const Game = (() => {
   function startLevel() {
     clearTimers();
     S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0,
-             judgedBeat: -1, freezeUntil: 0, frozenT: 0 };  // 아래 셋은 타이밍 레벨 전용
+             nextBeat: 0, holdUntil: 0, lastTick: -1 };  // 이 셋은 타이밍 레벨 전용
     const lv = level();
     View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
     S.phase = 'mission';
@@ -134,7 +134,6 @@ const Game = (() => {
 
   function elapsed() {
     const lv = S.lv;
-    if (S.phase === 'play' && performance.now() < lv.freezeUntil) return lv.frozenT;
     return lv.elapsedBefore + (S.phase === 'play' ? (performance.now() - lv.startedAt) / MS : 0);
   }
 
@@ -163,22 +162,23 @@ const Game = (() => {
     if (S.phase !== 'play') return;
     const limit = level().timeLimit;
     const t = elapsed();
-    if (level().mode === 'timing' && S.lv.taps >= level().taps && performance.now() >= S.lv.freezeUntil) { clear(); return; }
+    const timing = level().mode === 'timing';
+    if (timing && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(); return; }
     if (t >= limit) { View.renderTime(0, limit); fail(); return; }
     View.renderTime(limit - t, limit);
-    if (level().mode === 'timing') View.renderPestle(t, beatOffset(t).dt);
+    if (timing) rhythmFrame(t);
     else if (S.run.combo > 0 && performance.now() - S.lv.lastTapAt > C.COMBO.gapSeconds * MS) breakCombo();
     S.raf = requestAnimationFrame(loop);
   }
 
   /* ---------- 다지기 ---------- */
-  function tap() {
+  function tap(at) {
     if (S.phase !== 'play') return;
     const lv = level();
     const run = S.run;
     const now = performance.now();
     if (elapsed() >= lv.timeLimit) { fail(); return; }
-    if (lv.mode === 'timing') { tapTiming(lv, now); return; }
+    if (lv.mode === 'timing') { tapTiming(lv, at || now); return; }
 
     // 매크로 방지: 최근 1초 동안 maxTapsPerSecond번을 넘으면 무시하고 콤보도 끊음 (기획서 3-5)
     S.lv.tapTimes = S.lv.tapTimes.filter(t => now - t < MS);
@@ -209,52 +209,73 @@ const Game = (() => {
     if (S.lv.taps >= lv.taps) clear();
   }
 
-  /* ---------- 타이밍 레벨 (개선 방향 7장, 시험작 LV3 절구) ----------
-   * 공이는 t = period/2 + k·period 에 바닥. 가장 가까운 바닥 k와의 차이 dt로 판정. */
-  function beatOffset(t) {
-    const P = C.RHYTHM.periodSeconds;
-    const k = Math.max(0, Math.round((t - P / 2) / P));
-    return { k, dt: t - (P / 2 + k * P) };
+  /* ---------- 타이밍 레벨 (개선 방향 7장, 시험작 LV3 절구 — 리듬게임식) ----------
+   * 박자 k의 시각 = leadIn + k·period. 박자는 멈추지 않는다(맞는 순간 멈춤은 화면만).
+   * nextBeat = 아직 판정하지 않은 첫 박자. 판정 창(judgeSeconds) 안의 탭만 판정하고,
+   * 창이 지나도록 안 친 박자는 「놓침」. */
+  function beatTime(k) { return C.RHYTHM.leadInSeconds + k * C.RHYTHM.periodSeconds; }
+
+  /* 탭한 순간(이벤트 시각)의 레벨 경과 시간 */
+  function timeAt(at) {
+    const lv = S.lv;
+    return lv.elapsedBefore + (at - lv.startedAt) / MS + C.RHYTHM.inputOffsetMs / MS;
   }
 
-  function tapTiming(lv, now) {
+  function judgeBeat(lv, judge, dt) {
     const R = C.RHYTHM;
     const run = S.run;
-    const t = elapsed();
-    if (now < S.lv.freezeUntil || S.lv.taps >= lv.taps) return;  // 멈춤 중·다 채운 뒤 탭은 무시
-    const { k, dt } = beatOffset(t);
-    if (k === S.lv.judgedBeat) return;                // 이번 바닥은 이미 판정함 (연타해도 이득 없음)
-    S.lv.judgedBeat = k;
-    const off = Math.abs(dt);
-    const judge = off <= R.perfectSeconds ? 'perfect' : off <= R.goodSeconds ? 'good' : 'miss';
-
-    // 콤보: 맞으면 이어지고 빗나가면 끊김
     const before = tierIndex(run.combo);
-    run.combo = judge === 'miss' ? 0 : run.combo + 1;
-    S.lv.lastTapAt = now;
+    run.combo = judge === 'perfect' || judge === 'good' ? run.combo + 1 : 0;
     const tier = tierIndex(run.combo);
     S.lv.bestTier = Math.max(S.lv.bestTier, tier);
     if (judge === 'perfect') { S.lv.crits += 1; run.crits += 1; }   // 점수는 크리티컬 보너스와 같게
+    const hold = R.holdMs[judge] || 0;
+    if (hold) S.lv.holdUntil = performance.now() + hold;
 
-    // 맞는 순간 멈춤: 그동안 시간·공이가 멈췄다가 이어서 흐름
-    const stop = R.hitstopMs[judge] || 0;
-    if (stop) {
-      S.lv.frozenT = t;
-      S.lv.freezeUntil = now + stop;
-      S.lv.startedAt += stop;
-    }
-
-    S.lv.taps = Math.min(lv.taps, S.lv.taps + R.power[judge]);
+    S.lv.taps = Math.min(lv.taps, S.lv.taps + (R.power[judge] || 0));
     const ratio = S.lv.taps / lv.taps;
     let stage = 0;
     C.GARLIC_STAGES.forEach((s, i) => { if (ratio >= s.at) stage = i; });
     const stageChanged = stage !== S.lv.stage;
     S.lv.stage = stage;
+    const side = judge === 'perfect' || judge === 'missed' ? '' : dt < 0 ? 'early' : 'late';
+    View.renderJudge({ level: lv, taps: S.lv.taps, stage, stageChanged, judge, side });
+    View.renderCombo(comboView(judge === 'perfect' || judge === 'good', tier > before));
+  }
 
-    View.renderJudge({ level: lv, taps: S.lv.taps, stage, stageChanged, judge });
-    View.renderCombo(comboView(judge !== 'miss', tier > before));
+  function tapTiming(lv, at) {
+    const R = C.RHYTHM;
+    if (S.lv.taps >= lv.taps) return;                  // 다 채운 뒤 탭은 무시
+    const k = S.lv.nextBeat;
+    const dt = timeAt(at) - beatTime(k);
+    if (Math.abs(dt) > R.judgeSeconds) return;         // 판정 창 밖의 탭은 무시
+    S.lv.nextBeat = k + 1;
+    S.lv.lastTapAt = at;
+    const off = Math.abs(dt);
+    judgeBeat(lv, off <= R.perfectSeconds ? 'perfect' : off <= R.goodSeconds ? 'good' : 'miss', dt);
+  }
 
-    // 다 채웠으면 클리어는 loop()가 멈춤이 끝난 뒤 처리 (일시정지로 타이머가 지워져도 안전)
+  /* 매 프레임: 지나간 박자는 놓침 처리, 박자 소리, 공이·고리 위치 */
+  function rhythmFrame(t) {
+    const R = C.RHYTHM;
+    const lv = level();
+    while (S.lv.taps < lv.taps && t > beatTime(S.lv.nextBeat) + R.judgeSeconds) {
+      S.lv.nextBeat += 1;
+      judgeBeat(lv, 'missed', 0);
+    }
+    const passed = Math.floor((t - R.leadInSeconds) / R.periodSeconds);
+    if (passed > S.lv.lastTick) { S.lv.lastTick = passed; if (passed >= 0) View.tick(); }
+
+    // 공이: 박자 직후 올라갔다가(pestleRise 구간) 가속하며 떨어져 다음 박자에 바닥
+    const x = (t - R.leadInSeconds) / R.periodSeconds;
+    const u = x >= 0 ? x - Math.floor(x) : Math.max(R.pestleRise, 1 + x);
+    let pestle = u < R.pestleRise
+      ? 1 - (1 - Math.pow(1 - u / R.pestleRise, 2))
+      : Math.pow((u - R.pestleRise) / (1 - R.pestleRise), 2);
+    if (performance.now() < S.lv.holdUntil) pestle = 1;
+    // 고리: 다음 박자까지 남은 시간이 한 박자 이내면 일정 속도로 줄어들어 박자 순간 1배
+    const left = Math.max(0, Math.min(1, (beatTime(S.lv.nextBeat) - t) / R.periodSeconds));
+    View.renderPestle(pestle, 1 + left * (R.ringScale - 1), S.lv.taps >= lv.taps ? 0 : 1 - left);
   }
 
   /* ---------- 레벨 클리어 (기획서 3-1, 3-2) ---------- */

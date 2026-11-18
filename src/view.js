@@ -213,7 +213,7 @@ const View = (() => {
     toolLayers(stage, lv);
     stage.dataset.mode = lv.mode || '';
     stage.style.setProperty('--pestle', 0);
-    stage.style.setProperty('--near', 0);
+    stage.style.setProperty('--ring-op', 0);
     stage.setAttribute('aria-label', lv.name + '로 마늘 패기 (탭 또는 스페이스바)');
     renderGarlic(0, false);
     $('fx').innerHTML = '';
@@ -281,13 +281,14 @@ const View = (() => {
     while (fx.children.length > 40) fx.firstChild.remove();
   }
 
-  /* 타이밍 레벨: 공이 높이(0=위, 1=바닥)와 바닥 근처 신호(--near) */
-  function renderPestle(t, dt) {
-    const R = C.RHYTHM;
+  /* 타이밍 레벨: 공이 높이(0=위, 1=바닥), 다가오는 고리 크기·진하기 */
+  function renderPestle(pestle, ringScale, ringOp) {
     const stage = $('stage');
-    stage.style.setProperty('--pestle', (1 - Math.cos(2 * Math.PI * t / R.periodSeconds)) / 2);
-    stage.style.setProperty('--near', Math.max(0, 1 - Math.abs(dt) / R.nearSeconds));
+    stage.style.setProperty('--pestle', pestle);
+    stage.style.setProperty('--ring-scale', ringScale);
+    stage.style.setProperty('--ring-op', ringOp);
   }
+  function tick() { Sound.tone(C.RHYTHM.tones.tick); }
 
   /* 타이밍 판정: 완벽 / 좋아 / 빗나감 */
   function renderJudge(d) {
@@ -306,8 +307,13 @@ const View = (() => {
     const pop = document.createElement('span');
     pop.className = 'pop judge ' + d.judge;
     pop.textContent = R.words[d.judge];
+    if (d.side) {
+      const sub = document.createElement('small');
+      sub.textContent = R.words[d.side];
+      pop.appendChild(sub);
+    }
     fx.appendChild(pop);
-    const crumbs = R.crumbs[d.judge];
+    const crumbs = R.crumbs[d.judge] || 0;
     for (let i = 0; i < crumbs; i++) {
       const c = document.createElement('i');
       c.className = 'crumb';
@@ -317,7 +323,7 @@ const View = (() => {
     }
     const ms = R.vibrateMs[d.judge];
     if (ms && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* 진동 없음 */ } }
-    Sound.tone(Object.assign({ jitter: R.pitchJitter }, R.tones[d.judge]));
+    if (R.tones[d.judge]) Sound.tone(Object.assign({ jitter: R.pitchJitter }, R.tones[d.judge]));
     while (fx.children.length > 40) fx.firstChild.remove();
   }
 
@@ -522,7 +528,7 @@ const View = (() => {
     $('app').dataset.sound = Sound.on ? 'on' : 'off';
 
     /* 마늘 터치: pointerdown이 가장 빠름. 확대·스크롤 막기 */
-    $('stage').addEventListener('pointerdown', e => { e.preventDefault(); G.tap(); });
+    $('stage').addEventListener('pointerdown', e => { e.preventDefault(); G.tap(e.timeStamp); });
     $('stage').addEventListener('contextmenu', e => e.preventDefault());
 
     /* PC 스페이스바: 누르고 있기(repeat)는 1번만. 플레이 중에는 버튼이 눌리지 않게 막음 */
@@ -532,7 +538,7 @@ const View = (() => {
       if (!playing()) return;
       e.preventDefault();
       if (e.repeat) return;
-      G.tap();
+      G.tap(e.timeStamp);  // 리듬 판정은 키를 누른 순간 기준
     });
     document.addEventListener('keyup', e => {
       if ((e.code === 'Space' || e.key === ' ') && playing()) e.preventDefault();
@@ -557,7 +563,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, tick,
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };
