@@ -43,11 +43,15 @@ const Game = (() => {
     return p && p.day === Records.dayKey(Date.now()) ? p.used : 0;
   }
   function plays() {
-    const unlimited = !!C.DEMO.disableDailyLimit;
+    const unlimited = noLimit();
     return { unlimited, total: C.DAILY_PLAYS, left: unlimited ? C.DAILY_PLAYS : Math.max(0, C.DAILY_PLAYS - playsUsed()) };
   }
+  /* 하루 제한을 끄는 경우: 시연 모드, 또는 이 컴퓨터에서 시험할 때(로컬 주소) */
+  function noLimit() {
+    return !!C.DEMO.disableDailyLimit || (!!C.DEMO.localUnlimited && ['localhost', '127.0.0.1'].includes(location.hostname));
+  }
   function usePlay() {
-    if (C.DEMO.disableDailyLimit) return;
+    if (noLimit()) return;
     Store.set('plays', { day: Records.dayKey(Date.now()), used: playsUsed() + 1 });
   }
 

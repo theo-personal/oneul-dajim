@@ -18,7 +18,8 @@ const CONFIG = {
   DEMO: {
     disableDailyLimit: false,    // true면 하루 제한 없음
     showResetButton: false,      // true면 홈에 "횟수 초기화" 버튼 표시
-    levelParam: true             // true면 주소 뒤 ?lv=3 으로 그 레벨부터 시작(비교 시험용)
+    levelParam: true,            // true면 주소 뒤 ?lv=3 으로 그 레벨부터 시작(비교 시험용)
+    localUnlimited: true         // true면 이 컴퓨터에서 띄운 주소(localhost·127.0.0.1)에서는 하루 제한 없음 — 배포 사이트는 그대로
   },
 
   /* ---------- 레벨별 도구 6종 (기획서 2-2) ----------
