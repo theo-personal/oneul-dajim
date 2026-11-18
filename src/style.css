@@ -2,7 +2,7 @@
  * 색, 글꼴, 둥근 정도 같은 공통 값은 아래 :root 변수로 관리합니다.
  * game.js는 상태만 바꾸고, 보이는 모습은 이 파일이 정합니다.
  *   #app[data-screen]     지금 화면 (home / play / result / end)
- *   #overlay[data-panel]  겹침 화면 (intro / count / clear / fail)
+ *   #overlay[data-panel]  겹침 화면 (intro / count / clear)
  *   .stage[data-tool]     지금 도구 (config.js LEVELS의 key)
  *   .hit                  한 번 칠 때마다 다시 붙는 클래스
  *   #s-play[data-combo]   콤보 구간 연출 ('' / combo / big / flash / max, config.js COMBO.tiers의 fx) */
@@ -165,7 +165,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .dots span { flex: 1; height: 7px; border-radius: 99px; background: var(--line); transition: background .2s; }
 .dots .done { background: var(--accent); }
 .dots .now { background: var(--ink); animation: blink 1s ease-in-out infinite; }
-.dots .fail { background: var(--danger); }
 
 .hud { width: 100%; }
 .hud2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -433,7 +432,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #overlay[data-panel="intro"] #pIntro,
 #overlay[data-panel="count"] #pCount,
 #overlay[data-panel="clear"] #pClear,
-#overlay[data-panel="fail"]  #pFail { display: flex; }
 .panel {
   flex-direction: column; align-items: center; gap: 8px;
   width: min(100%, 340px); padding: 26px 22px;
@@ -465,8 +463,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .clear-title { font-family: var(--font-title); font-size: 42px; color: var(--accent-dark); }
 .pts { font-family: var(--font-title); font-size: 30px; }
 .bonus { padding: 6px 14px; border-radius: 999px; background: var(--gold); font-family: var(--font-title); font-size: 18px; }
-.fail-title { font-family: var(--font-title); font-size: 60px; line-height: 1; color: var(--danger); letter-spacing: 2px; }
-#pFail .btn-block { margin-top: 6px; }
 .tiny { margin: 0; font-size: 12px; color: var(--ink-soft); }
 
 /* ---------- ⑥ 결과 ---------- */

@@ -172,7 +172,6 @@ const CONFIG = {
     skipAfterSeconds: 0.6,       // 안내 장면은 이 시간이 지나면 탭(스페이스)으로 바로 넘길 수 있음
     countdownFrom: 3,            // 앱을 벗어났다 돌아오면 3·2·1 후 재개 (기획서 3-5)
     countStepSeconds: 0.5,       // 3, 2, 1 숫자 하나당 시간
-    failToResultSeconds: 1.5,    // 이어하기를 다 쓴 뒤 FAIL → 결과 화면으로 넘어가는 시간
     lowTimeRatio: 0.3,           // 남은 시간이 이 비율 아래면 시간 바를 빨갛게
     toastSeconds: 2.2            // 아래쪽 안내 문구 표시 시간
   },
@@ -212,11 +211,6 @@ const CONFIG = {
     bonusPerLevel: 50,           // 1번마다 +50 × 레벨 번호
     tapValue: 2,                 // 그 탭은 2탭으로 인정
     vibrateMs: 60                // 모바일 진동 길이
-  },
-
-  /* ---------- FAIL과 이어하기 (기획서 3-4) ---------- */
-  CONTINUE: {
-    perRun: 1                    // 한 판에 이어하기 1번. 점수 불이익 없음, 하루 판 수도 안 줄어듦
   },
 
   /* ---------- 매크로 방지 (기획서 3-5) ---------- */
@@ -284,7 +278,6 @@ const CONFIG = {
   SHARE: {
     title: '오늘도 다짐',
     resultText: '오늘 마늘 다지고 화 {relief}% 풀었어요. {score}점! 저녁은 {menu}.',
-    continueText: 'LV{level}에서 막혔어요. 나 대신 마늘 좀 다져 줄 사람?',
     copiedToast: '링크 복사 완료!',
     // 메뉴 카드 이미지 (px): 메뉴명, 한 줄 PS, 점수
     card: {
@@ -298,7 +291,6 @@ const CONFIG = {
   /* ---------- 문구 ---------- */
   TEXT: {
     tagline: '퇴근길에 쌓인 화를 마늘에 풀고, 끝까지 다진 만큼 오늘의 저녁 메뉴를 받는 게임',
-    failLine: '아깝다! 조금만 더 빨랐으면',   // FAIL 화면 한 줄 (숫자 서브 멘트는 쓰지 않음, 기획서 3-5)
     levelDone: 'CLEAR!',                     // 다 다졌을 때 점수 장면 제목
     timeUp: '시간 끝!',                      // 시간 안에 못 다졌을 때 — FAIL 없이 다진 만큼 점수 (개선 방향 ①)
     nextLabel: '다음',

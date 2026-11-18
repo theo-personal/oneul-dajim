@@ -344,7 +344,7 @@
       <div class="plays" id="homePlays"><i></i>오늘 6/6판 남음</div>
       <div class="row2" id="homeActions">
         <button class="btn btn-primary" id="startBtn">시작하기</button>
-        <button class="btn btn-soft" id="homeBoard">리더보드</button>
+        <button class="btn btn-soft" id="homeBoard">내 기록</button>
       </div>
       <div class="nick-line" id="homeNick" hidden><span id="homeNickName"></span><button class="pen" id="homeNickEdit" aria-label="닉네임 바꾸기">✎</button></div>
       <div class="links">
@@ -407,7 +407,7 @@
         <div class="grid4" id="resActions">
           <button class="btn btn-soft sm" id="saveBtn">이미지 저장</button>
           <button class="btn btn-share sm" id="shareBtn">친구에게 공유</button>
-          <button class="btn btn-soft sm" id="resBoard">리더보드</button>
+          <button class="btn btn-soft sm" id="resBoard">내 기록</button>
           <button class="btn btn-primary sm" id="retryBtn">다시 하기</button>
         </div>
         <p id="resLeft"></p>
@@ -423,7 +423,7 @@
       <p>내일 또 만나요</p>
       <div class="plays" id="endPlays">0/6판</div>
       <small>판 수는 자정(한국 시간)에 다시 채워져요</small>
-      <div class="row2" id="endActions"><button class="btn btn-primary" id="endBoard">리더보드</button><button class="btn btn-soft" id="endHome">홈으로</button></div>
+      <div class="row2" id="endActions"><button class="btn btn-primary" id="endBoard">내 기록</button><button class="btn btn-soft" id="endHome">홈으로</button></div>
     </div>
   </section>
 
@@ -449,27 +449,19 @@
       <p class="tiny" id="clearSkip"></p>
       <div class="auto-bar" aria-hidden="true"><i></i></div>
     </div>
-    <div class="panel" id="pFail">
-      <div class="fail-title">FAIL</div>
-      <div class="tool-tag" id="failLv">LV1</div>
-      <p class="sub" id="failShort"></p>
-      <button class="btn btn-share btn-block" id="continueBtn">친구에게 공유하고 한 번 더</button>
-      <p class="tiny" id="continueLeft">남은 기회 1 · 실패한 레벨부터, 점수는 그대로</p>
-      <button class="btn btn-soft btn-block" id="giveUpBtn">결과 보기</button>
-    </div>
   </div>
 
-  <!-- ⑦ 리더보드 -->
+  <!-- ⑦ 내 최고 기록 (서버 리더보드를 붙이기 전까지 이 기기 기록만 — 개인 사본 v1.4) -->
   <div class="dim" id="boardDim"></div>
-  <div class="sheet tall" id="board" role="dialog" aria-label="리더보드">
+  <div class="sheet tall" id="board" role="dialog" aria-label="내 최고 기록">
     <div class="grab"></div>
-    <div class="sheet-head"><h3 id="boardTitle">이번 달 랭킹</h3><button class="link" id="closeBoard">닫기</button></div>
-    <p class="note">1인당 이번 달 최고 판 점수 · 동점이면 먼저 기록한 사람이 위 · ♻ 이어하기 기록<br>지금은 이 기기에 저장된 기록으로 순위를 보여줘요</p>
+    <div class="sheet-head"><h3 id="boardTitle">내 최고 기록</h3><button class="link" id="closeBoard">닫기</button></div>
+    <p class="note">이 기기에서 한 판들을 점수 순서로 보여 줘요 · 동점이면 먼저 한 판이 위<br>친구와 겨루는 순위는 서버를 연결한 뒤에 열려요</p>
     <ol class="rank-list" id="boardList"></ol>
-    <div class="me-head">내 순위</div>
+    <div class="me-head">이번 달 최고</div>
     <ol class="rank-list" id="boardMe"></ol>
     <div class="nick-line" id="boardNick" hidden><span id="boardNickName"></span><button class="pen" id="boardNickEdit">✎ 닉네임 바꾸기</button></div>
-    <div class="me-head" id="fameTitle">명예의 전당</div>
+    <div class="me-head" id="fameTitle">지난달 최고 기록</div>
     <ol class="rank-list fame" id="fameList"></ol>
   </div>
 
@@ -498,7 +490,7 @@
 </main>
 
 <script src="src/config.js"></script>
-<script src="src/secrets.js"></script>
+<!-- src/secrets.js: 리더보드 서버를 붙일 때 다시 불러온다. 지금은 쓰는 코드가 없어 매번 404만 나서 뺌 (개인 사본, 2026-11-18) -->
 <script src="src/leaderboard.js"></script>
 <script src="src/share.js"></script>
 <script src="src/view.js"></script>

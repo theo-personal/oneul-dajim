@@ -264,11 +264,11 @@ const View = (() => {
   }
 
   /* ---------- ③ 플레이 ---------- */
-  function renderDots(index, failed) {
+  function renderDots(index) {
     const box = $('lvDots');
     if (box.children.length !== C.LEVELS.length) box.innerHTML = C.LEVELS.map(() => '<span></span>').join('');
     [...box.children].forEach((s, i) => {
-      s.className = i < index ? 'done' : i === index ? (failed ? 'fail' : 'now') : '';
+      s.className = i < index ? 'done' : i === index ? 'now' : '';
     });
   }
 
@@ -276,7 +276,7 @@ const View = (() => {
     const lv = d.level;
     $('lvName').textContent = 'LV' + lv.level + ' ' + lv.name;
     renderScore(d.score);
-    renderDots(d.index, false);
+    renderDots(d.index);
     const stage = $('stage');
     stage.classList.remove('hit', 'done');
     toolLayers(stage, lv);
@@ -540,7 +540,7 @@ const View = (() => {
 
   /* ---------- 겹침 화면 ---------- */
   /* game.js의 이름 → HTML 패널 */
-  const PANELS = { mission: 'intro', count: 'count', score: 'clear', fail: 'fail' };
+  const PANELS = { mission: 'intro', count: 'count', score: 'clear' };
 
   function autoBar(panelId, seconds) {
     const bar = $(panelId).querySelector('.auto-bar');
@@ -583,18 +583,8 @@ const View = (() => {
       $('clearBonus').hidden = !d.bonus;
       $('clearBonus').textContent = '6쪽 완주 보너스 +' + (d.bonus || 0).toLocaleString('ko-KR') + '점';
       autoBar('pClear', d.seconds);
-      renderDots(d.index + 1, false);
+      renderDots(d.index + 1);
       if (d.done) Sound.play('sfx-clear', false);
-    }
-    if (panel === 'fail') {
-      $('failLv').textContent = 'LV' + d.level.level + ' ' + d.level.name;
-      $('failShort').textContent = C.TEXT.failLine; // 모자란 시간·탭 수 같은 숫자는 쓰지 않음 (기획서 3-5)
-      $('continueBtn').hidden = !d.canContinue;
-      $('continueLeft').hidden = !d.canContinue;
-      $('continueLeft').textContent = '남은 기회 ' + d.continuesLeft + ' · 실패한 레벨부터, 점수는 그대로';
-      $('giveUpBtn').textContent = d.canContinue ? '결과 보기' : '결과 보러 가는 중…';
-      renderDots(d.index, true);
-      Sound.play('sfx-fail', false);
     }
     o.dataset.panel = PANELS[panel] || panel;
   }
@@ -606,7 +596,6 @@ const View = (() => {
     $('resMeta').textContent = d.metaText;
     const badges = [];
     if (d.allClear) badges.push('<span class="badge gold">🏆 6쪽 완주</span>');
-    if (d.continued) badges.push('<span class="badge">♻ 이어하기</span>');
     if (d.crits) badges.push('<span class="badge">💥 크리티컬 ' + d.crits + '번</span>');
     if (d.nickCreated) badges.push('<span class="badge">🎉 첫 기록</span>');
     $('resBadges').innerHTML = badges.join('');
@@ -621,9 +610,10 @@ const View = (() => {
   function renderRank(d) {
     const nick = '<b>' + esc(d.nick) + '</b>';
     let html;
-    if (!d.rank) html = '0점 기록은 랭킹에 올라가지 않아요 · ' + nick;
-    else if (d.nickCreated) html = '이번 달 랭킹 ' + d.rank + '위에 ' + nick + ro(d.nick) + ' 올라갔어요';
-    else html = '이번 달 랭킹 ' + d.rank + '위 · ' + nick;
+    // 서버 리더보드 전까지는 「이 기기의 이번 달 판 중 몇 번째」 (개인 사본 v1.4)
+    if (!d.rank) html = '0점 판은 기록에 올라가지 않아요 · ' + nick;
+    else if (d.rank === 1) html = '이번 달 내 최고 기록! · ' + nick;
+    else html = '이번 달 내 기록 중 ' + d.rank + '번째 · ' + nick;
     $('resRank').innerHTML = html;
   }
 
@@ -654,9 +644,9 @@ const View = (() => {
 
   function renderBoard(d) {
     const month = Number(d.month.split('-')[1]);
-    $('boardTitle').textContent = '이번 달 랭킹 · ' + month + '월';
+    $('boardTitle').textContent = '내 최고 기록 · ' + month + '월';
     $('boardList').innerHTML = d.top.length ? d.top.map(r => rankRow(r, false)).join('') : '<li class="empty">이번 달 기록이 아직 없어요. 한 판 다져 보세요!</li>';
-    $('boardMe').innerHTML = d.me ? rankRow(d.me, true) : '<li class="empty">아직 순위가 없어요</li>';
+    $('boardMe').innerHTML = d.me ? rankRow(d.me, true) : '<li class="empty">아직 기록이 없어요</li>';
     $('fameList').innerHTML = d.fame.length ? d.fame.map(r => rankRow(r, false)).join('') : '<li class="empty">지난달 기록이 없어요</li>';
     $('boardNick').hidden = !d.nick;
     $('boardNickName').textContent = d.nick || '';
@@ -671,7 +661,7 @@ const View = (() => {
       d.runs.forEach(r => { best = Math.max(best, r.score); });
       const head = '<div class="day-head">' + fmt(d.day) + (i === 0 ? ' · 오늘' : '') + '<span>' + d.runs.length + '판</span></div>';
       const body = d.runs.length
-        ? d.runs.map(r => '<div class="run"><span class="lv">' + (r.level ? 'LV' + r.level : 'LV1 실패') + '</span><span class="mn">' + esc(r.menu || '메뉴 안 봄') + (r.continued ? ' ♻' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '점</span></div>').join('')
+        ? d.runs.map(r => '<div class="run"><span class="lv">' + ('완주 ' + (r.level || 0) + '/' + C.LEVELS.length) + '</span><span class="mn">' + esc(r.menu || '메뉴 안 봄') + (r.continued ? ' ♻' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '점</span></div>').join('')
         : '<div class="none">기록 없음</div>';
       return '<div class="day">' + head + body + '</div>';
     }).join('');
@@ -701,8 +691,6 @@ const View = (() => {
     on('resetPlays', () => G.resetPlays());
     on('homeNickEdit', () => G.editNick());
     on('quitBtn', () => G.quit());
-    on('continueBtn', () => G.continueRun());
-    on('giveUpBtn', () => G.giveUp());
     on('saveBtn', () => G.saveImage());
     on('shareBtn', () => G.shareResult());
     on('resBoard', () => G.openBoard());
@@ -776,7 +764,7 @@ const View = (() => {
     G = game;
     document.querySelectorAll('.gfx[data-gfx]').forEach(el => { const n = el.dataset.gfx; el.dataset.gfx = ''; setGfx(el, n); });
     bind();
-    Sound.preload(C.LEVELS.map(l => 'sfx-' + l.key).concat(['sfx-critical', 'sfx-clear', 'sfx-fail', 'sfx-countdown']));
+    Sound.preload(C.LEVELS.map(l => 'sfx-' + l.key).concat(['sfx-critical', 'sfx-clear', 'sfx-countdown']));
     // 첫 레벨 그래픽은 미리 찾아 둠
     C.GARLIC_STAGES.forEach(s => probe(s.image));
   }

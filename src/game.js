@@ -6,7 +6,7 @@
  *
  * phase 흐름
  *   home → mission → play → score → mission … → result
- *                      └→ fail → (공유) → mission / result
+ *   (FAIL 없음: 시간 끝이면 다진 만큼 점수를 받고 다음 레벨 — 개인 사본 v1.4)
  *   화면을 벗어나면 paused → 돌아오면 3·2·1 후 이어서 (기획서 3-5)
  * ============================================================= */
 
@@ -89,8 +89,6 @@ const Game = (() => {
       levelScores: [],
       anger: C.ANGER.start,
       cleared: 0,
-      continued: false,
-      continuesLeft: C.CONTINUE.perRun,
       combo: 0,             // 레벨이 바뀌어도 이어짐
       comboGap: 0,          // 마지막 탭 뒤로 플레이 중에 흐른 시간 (팝업 동안은 안 셈)
       crits: 0
@@ -524,36 +522,6 @@ const Game = (() => {
     });
   }
 
-  /* ---------- FAIL과 이어하기 (기획서 3-4) ---------- */
-  function fail() {
-    const lv = level();
-    S.phase = 'fail';
-    clearTimers();
-    S.run.combo = 0;
-    S.run.comboGap = 0;
-    View.renderCombo(comboView(false));
-    const canContinue = S.run.continuesLeft > 0;
-    View.overlay('fail', { level: lv, index: S.run.index, canContinue, continuesLeft: S.run.continuesLeft });
-    if (!canContinue) later(C.TIMING.failToResultSeconds, finish);
-  }
-
-  async function continueRun() {
-    if (S.phase !== 'fail' || S.run.continuesLeft <= 0) return;
-    S.phase = 'sharing'; // 공유 바텀시트 때문에 화면을 벗어나도 일시정지하지 않음
-    const lv = level();
-    const res = await Share.share(Share.continueText({ level: lv.level, score: S.run.score }));
-    if (res.method === 'copy') View.toast(C.SHARE.copiedToast);
-    if (!res.ok) { S.phase = 'fail'; return; }
-    S.run.continued = true;
-    S.run.continuesLeft -= 1;
-    startLevel();
-  }
-
-  function giveUp() {
-    if (S.phase !== 'fail') return;
-    finish();
-  }
-
   /* ---------- 일시정지 (기획서 3-5 앱 이탈) ---------- */
   function pause() {
     if (S.phase === 'play') {
@@ -623,7 +591,6 @@ const Game = (() => {
     return {
       score: run.score, relief, metaText,
       allClear: run.cleared === LEVELS.length,
-      continued: run.continued,
       crits: run.crits,
       nick: Records.nickText(),
       nickCreated: S.nickCreated,
@@ -646,7 +613,6 @@ const Game = (() => {
       nick: Records.nickText(made.nick),
       score: run.score,
       level: run.cleared,
-      continued: run.continued,
       relief: reliefPercent(run),
       menu: S.menu.menu.name
     });
@@ -687,7 +653,7 @@ const Game = (() => {
   }
   function openHistory() { View.renderHistory(Records.recent(Date.now())); }
   function clearHistory() {
-    if (!window.confirm('이 기기에 저장된 기록을 모두 지울까요?\n최근 7일 기록과 랭킹 기록이 함께 지워져요.')) return;
+    if (!window.confirm('이 기기에 저장된 기록을 모두 지울까요?\n최근 7일 기록과 내 최고 기록이 함께 지워져요.')) return;
     Records.clearAll();
     View.closeSheets();
     View.toast('기록을 지웠어요');
@@ -715,7 +681,7 @@ const Game = (() => {
   }
 
   const api = {
-    start, tap, release, quit, pause, resume, continueRun, giveUp, shareResult, saveImage, retry, home,
+    start, tap, release, quit, pause, resume, shareResult, saveImage, retry, home,
     openBoard, openHistory, clearHistory, editNick, saveNick, resetPlays,
     get state() { return S; } // 개발자 도구에서 확인용
   };

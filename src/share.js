@@ -41,7 +41,6 @@ const Share = (() => {
   }
 
   function resultText(r) { return fill(S.resultText, r); }
-  function continueText(r) { return fill(S.continueText, r); }
 
   /* ---------- 결과 카드 이미지 ---------- */
   function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -168,5 +167,5 @@ const Share = (() => {
     return true;
   }
 
-  return { share, resultText, continueText, saveImage };
+  return { share, resultText, saveImage };
 })();
