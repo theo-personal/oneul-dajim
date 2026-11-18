@@ -282,6 +282,9 @@ const View = (() => {
     toolLayers(stage, lv);
     stage.dataset.mode = lv.mode || '';
     stage.classList.remove('holding');
+    $('pieces').innerHTML = '';
+    const tool = stage.querySelector('.layer.tool');
+    tool.style.left = ''; tool.style.top = '';      // 조준 레벨에서 옮긴 포크 자리 되돌림
     if (lv.mode === 'hold') {
       const h = C.HOLD[lv.chart];
       stage.style.setProperty('--z0', h.zone[0]); stage.style.setProperty('--z1', h.zone[1]);
@@ -417,6 +420,47 @@ const View = (() => {
     pop.className = 'pop judge ' + (kind === 'inZone' ? 'good' : 'miss');
     pop.textContent = C.RHYTHM.words[kind];
     $('fx').appendChild(pop);
+    while ($('fx').children.length > 40) $('fx').firstChild.remove();
+  }
+
+  /* 조준: 조각 그리기(id로 맞춰 재사용), 찌르기(포크가 그 자리로 가서 콕) */
+  function renderPieces(pieces, radius) {
+    const box = $('pieces');
+    const els = {};
+    box.querySelectorAll('.piece').forEach(el => { els[el.dataset.id] = el; });
+    pieces.forEach(p => {
+      let el = els[p.id];
+      if (!el) { el = document.createElement('i'); el.className = 'piece'; el.dataset.id = p.id; box.appendChild(el); }
+      delete els[p.id];
+      el.style.left = (p.x * 100) + '%';
+      el.style.top = (p.y * 100) + '%';
+      el.style.width = (radius[p.size] * 200) + '%';
+    });
+    Object.values(els).forEach(el => el.remove());   // 찔려서 없어진 조각
+  }
+  function aimStab(pos, hit, voice) {
+    const stage = $('stage');
+    const tool = stage.querySelector('.layer.tool');
+    // 포크 끝(아래 가운데)이 pos에 오도록: 포크 크기는 style.css .comp[data-tool="fork"] .layer.tool
+    tool.style.left = (pos.x * 100 - 6.5) + '%';
+    tool.style.top = (pos.y * 100 - 47.7) + '%';
+    stage.dataset.judge = hit ? 'good' : 'empty';
+    restartClass(stage, 'hit');
+    const pop = document.createElement('span');
+    pop.className = 'pop judge ' + (hit ? 'good' : 'empty');
+    pop.textContent = C.RHYTHM.words[hit ? 'stab' : 'aimMiss'];
+    $('fx').appendChild(pop);
+    if (hit) {
+      for (let i = 0; i < C.RHYTHM.crumbs.good; i++) {
+        const c = document.createElement('i');
+        c.className = 'crumb';
+        c.style.left = (pos.x * 100) + '%'; c.style.top = (pos.y * 100) + '%';
+        c.style.setProperty('--rx', Math.random()); c.style.setProperty('--ry', Math.random());
+        $('fx').appendChild(c);
+      }
+      Sound.hit(voice, C.RHYTHM.volume.hit.good, C.RHYTHM.pitchJitter);
+      if (navigator.vibrate) { try { navigator.vibrate(C.RHYTHM.vibrateMs.good); } catch (e) { /* 진동 없음 */ } }
+    } else Sound.hit('miss', C.RHYTHM.volume.miss);
     while ($('fx').children.length > 40) $('fx').firstChild.remove();
   }
 
@@ -680,7 +724,8 @@ const View = (() => {
     $('stage').addEventListener('pointerdown', e => {
       e.preventDefault();
       const r = $('stage').getBoundingClientRect();
-      G.tap(e.timeStamp, e.clientX < r.left + r.width / 2 ? 'L' : 'R');   // 번갈아 치기 레벨용 좌우
+      const pos = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, touch: e.pointerType === 'touch' };
+      G.tap(e.timeStamp, pos.x < 0.5 ? 'L' : 'R', pos);   // 좌우 = 번갈아 치기, pos = 조준 레벨용
     });
     $('stage').addEventListener('contextmenu', e => e.preventDefault());
     /* 떼기(길게 누르기 레벨): 손가락·마우스를 떼거나 화면 밖으로 나가면 */
@@ -730,7 +775,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue, renderPieces, aimStab,
     schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()

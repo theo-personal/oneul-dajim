@@ -112,7 +112,8 @@ const Game = (() => {
     S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0,
              nextBeat: 0, holdUntil: 0, lastBeat: -1, chart: null, notes: [],   // 타이밍 레벨 전용
              holdStart: null,                                              // 길게 누르기 레벨: 누르기 시작한 시각
-             alt: null };                                                  // 번갈아 치기 레벨 상태
+             alt: null,                                                    // 번갈아 치기 레벨 상태
+             aim: null };                                                  // 조준 레벨 상태(조각 목록)
     const lv = level();
     if (lv.mode === 'timing') {
       const ch = C.RHYTHM.charts[lv.chart];
@@ -121,6 +122,12 @@ const Game = (() => {
       [...ch.pattern].forEach((c, i) => { if (c === 'x') S.lv.notes.push(lead + i * ch.step); });
     }
     if (lv.mode === 'hold') S.lv.chart = C.HOLD[lv.chart];
+    if (lv.mode === 'aim') {
+      const ch = C.AIM[lv.chart];
+      S.lv.chart = ch;
+      S.lv.aim = { pieces: [], nextId: 0, total: ch.pieces * (Math.pow(2, ch.size) - 1), frameAt: 0 };
+      for (let i = 0; i < ch.pieces; i++) spawnPiece(ch.size, ch.area[0] + (ch.area[2] - ch.area[0]) * (i + 0.5) / ch.pieces, (ch.area[1] + ch.area[3]) / 2);
+    }
     if (lv.mode === 'alt') { S.lv.chart = C.ALT[lv.chart]; S.lv.alt = { last: null, side: null, rate: 0, zone: 'slow', frameAt: 0, cueAt: 0 }; }
     View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
     if (!intro) { View.overlay(null); beginPlay(); return; }
@@ -211,18 +218,19 @@ const Game = (() => {
     const t = elapsed();
     const mode = level().mode;
     const timing = mode === 'timing';
-    if ((timing || mode === 'hold' || mode === 'alt') && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(true); return; }
+    if ((timing || mode === 'hold' || mode === 'alt' || mode === 'aim') && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(true); return; }
     if (t >= limit) { View.renderTime(0, limit); clear(false); return; }
     View.renderTime(limit - t, limit);
     if (timing) rhythmFrame(t);
     else if (mode === 'hold') holdFrame();
     else if (mode === 'alt') altFrame();
+    else if (mode === 'aim') aimFrame();
     else if (S.run.combo > 0 && performance.now() - S.lv.lastTapAt > C.COMBO.gapSeconds * MS) breakCombo();
     S.raf = requestAnimationFrame(loop);
   }
 
   /* ---------- 다지기 ---------- */
-  function tap(at, side) {
+  function tap(at, side, pos) {
     if (S.phase === 'mission' || S.phase === 'score') { skipWait(at); return; }
     if (S.phase !== 'play') return;
     const lv = level();
@@ -231,6 +239,7 @@ const Game = (() => {
     if (elapsed() >= lv.timeLimit) { clear(false); return; }
     if (lv.mode === 'timing') { tapTiming(lv, at || now); return; }
     if (lv.mode === 'alt') { tapAlt(at || now, side); return; }
+    if (lv.mode === 'aim') { tapAim(pos); return; }
     if (lv.mode === 'hold') { if (S.lv.holdStart === null && S.lv.taps < lv.taps) { S.lv.holdStart = at || now; View.holdStart(); } return; }
 
     // 매크로 방지: 최근 1초 동안 maxTapsPerSecond번을 넘으면 무시하고 콤보도 끊음 (기획서 3-5)
@@ -420,6 +429,52 @@ const Game = (() => {
     View.renderHold(Math.min(1, rate / ch.max), ch.motor);
   }
 
+  /* ---------- 조준 레벨 (개선 방향 7장 — LV6 포크, 규칙은 CONFIG.AIM) ----------
+   * pos = { x, y (무대 기준 0~1), touch }. 가장 가까운 조각이 명중 범위 안이면 찌름 → 쪼개지거나 사라짐. */
+  function spawnPiece(size, x, y) {
+    const ch = S.lv.chart, a = S.lv.aim;
+    const ang = Math.random() * Math.PI * 2, sp = ch.speed[size];
+    a.pieces.push({ id: a.nextId++, size, x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp });
+  }
+
+  function tapAim(pos) {
+    const ch = S.lv.chart, a = S.lv.aim, lv = level();
+    if (!pos || S.lv.taps >= lv.taps) return;
+    let best = null, bestD = Infinity;
+    a.pieces.forEach(p => {
+      const d = Math.hypot(p.x - pos.x, p.y - pos.y) - ch.radius[p.size] - (pos.touch ? ch.touchSlop : 0);
+      if (d <= 0 && d < bestD) { best = p; bestD = d; }
+    });
+    if (!best) { breakCombo(); View.aimStab(pos, false); return; }      // 헛찌름
+    a.pieces = a.pieces.filter(p => p !== best);
+    if (best.size > 1) { spawnPiece(best.size - 1, best.x, best.y); spawnPiece(best.size - 1, best.x, best.y); }
+    const before = tierIndex(S.run.combo);
+    S.run.combo += 1;
+    const tier = tierIndex(S.run.combo);
+    S.lv.bestTier = Math.max(S.lv.bestTier, tier);
+    View.renderCombo(comboView(true, tier > before));
+    View.aimStab({ x: best.x, y: best.y }, true, ch.hit);
+    // 마지막 조각이면 정확히 다 채움(나눗셈 오차 방지)
+    addProgress(lv, a.pieces.length ? lv.taps / a.total : lv.taps);
+    View.renderPieces(a.pieces, ch.radius);
+  }
+
+  function aimFrame() {
+    const ch = S.lv.chart, a = S.lv.aim, [x0, y0, x1, y1] = ch.area;
+    const now = performance.now();
+    const dt = a.frameAt ? Math.min(0.05, (now - a.frameAt) / MS) : 0;
+    a.frameAt = now;
+    a.pieces.forEach(p => {                              // 도마 영역 안에서 튕기며 굴러다님
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const r = ch.radius[p.size];
+      if (p.x < x0 + r) { p.x = x0 + r; p.vx = Math.abs(p.vx); }
+      if (p.x > x1 - r) { p.x = x1 - r; p.vx = -Math.abs(p.vx); }
+      if (p.y < y0 + r) { p.y = y0 + r; p.vy = Math.abs(p.vy); }
+      if (p.y > y1 - r) { p.y = y1 - r; p.vy = -Math.abs(p.vy); }
+    });
+    View.renderPieces(a.pieces, ch.radius);
+  }
+
   /* ---------- 레벨 클리어 (기획서 3-1, 3-2) ---------- */
   /* done = 다 다짐(완주), false = 시간 끝 — FAIL 없이 다진 만큼 점수를 받고 다음 도구로 (개선 방향 ①) */
   function clear(done) {
@@ -493,6 +548,7 @@ const Game = (() => {
       View.stopGroove();
       if (S.lv.holdStart !== null) { S.lv.holdStart = null; View.holdEnd(); }  // 누르던 중이면 취소
       if (S.lv.alt) { Object.assign(S.lv.alt, { last: null, rate: 0, zone: 'slow', frameAt: 0 }); View.holdEnd(); }  // 돌리던 손잡이 멈춤
+      if (S.lv.aim) S.lv.aim.frameAt = 0;                                  // 돌아왔을 때 조각이 순간이동하지 않게
       freezeComboGap();
       S.lv.elapsedBefore = elapsed();
       clearTimers();

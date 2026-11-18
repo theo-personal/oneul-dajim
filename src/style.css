@@ -345,6 +345,15 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stage[data-mode="alt"][data-next="L"]::before,
 .stage[data-mode="alt"][data-next="R"]::after { opacity: .9; color: var(--accent-dark); }
 
+/* 조준(.stage[data-mode="aim"], LV6 포크): 큰 마늘 대신 굴러다니는 조각, 포크는 찌른 자리로 이동 */
+.pieces { position: absolute; inset: 0; pointer-events: none; }
+.stage[data-mode="aim"] .layer.target { display: none; }
+.pieces .piece {
+  position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 46% 54% 50% 50%; background: #F5E6BF; box-shadow: inset -3px -4px 0 #E2C98F, 0 3px 0 rgba(74,52,38,.12);
+}
+.stage[data-mode="aim"] .layer.tool { transition: left .05s ease-out, top .05s ease-out; }
+
 /* 박자 맥박(.pulse): 박자마다 판정선·고리가 한 번 뜀 / 카운트 글자 */
 .stage[data-rhythm="lane"].pulse .lane .hitline { animation: beatPulse .16s ease-out; }
 .stage[data-rhythm="ring"].pulse .layer.target::before { animation: beatPulse .2s ease-out; }

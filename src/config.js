@@ -32,7 +32,7 @@ const CONFIG = {
     { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
     { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
     { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong' },
-    { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '최종 보스! 끝까지 찔러라!',         taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork' }
+    { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '굴러다니는 조각을 콕! (PC는 마우스)', taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork', mode: 'aim', chart: 'fork' }
   ],
 
   /* ---------- 타이밍 레벨 (개선 방향 7장 — 리듬게임식 판정) ----------
@@ -71,6 +71,7 @@ const CONFIG = {
       chop:  { type: 'noise', filter: 'bandpass', freq: 2400, q: 1.2, seconds: 0.07 },  // 칼 「탁」
       thump: { type: 'tone',  from: 110, to: 38,  seconds: 0.28, noise: 0.5 },  // 절구 「쿵」(묵직한 저음 + 잡음)
       ratchet: { type: 'noise', filter: 'bandpass', freq: 1300, q: 3, seconds: 0.045 },  // 수동 믹서 「드륵」
+      stab:  { type: 'noise', filter: 'bandpass', freq: 3600, q: 2, seconds: 0.05 },     // 포크 「콕」
       miss:  { type: 'tone',  from: 320, to: 260, seconds: 0.05 }
     },
     volume: {                    // 소리 크기
@@ -83,7 +84,8 @@ const CONFIG = {
     pestleRise: 0.3,             // (ring) 박자 뒤 공이가 올라가는 구간(박자 간격 대비). 나머지는 가속하며 떨어짐
     words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요',
              weak: '약해요', overheat: '과열!',    // 길게 누르기(HOLD) 레벨
-             inZone: '좋아요!', slow: '느려요', fast: '너무 빨라요', same: '반대쪽!' },  // 번갈아 치기(ALT) 레벨
+             inZone: '좋아요!', slow: '느려요', fast: '너무 빨라요', same: '반대쪽!',   // 번갈아 치기(ALT) 레벨
+             stab: '콕!', aimMiss: '헛찌름' },                                          // 조준(AIM) 레벨
     countWords: ['하나', '둘', '셋', '넷']   // 카운트 박자에 띄우는 글자
   },
 
@@ -116,6 +118,22 @@ const CONFIG = {
       slowCueSeconds: 0.8,       // 치고 있는데 계속 느리면 이 간격마다 「느려요」
       hit: 'ratchet',            // 한 번 칠 때 「드륵」
       motor: { from: 70, to: 230, volume: 0.05 }  // 초록 구간에서 도는 소리
+    }
+  },
+
+  /* ---------- 조준 레벨 (개선 방향 7장 — LV6 포크 「찔러!」, 최종 보스) ----------
+   * mode: 'aim' 인 레벨은 도마 위를 굴러다니는 마늘 조각을 직접 탭(PC는 마우스 클릭)해 찌릅니다.
+   * 크기 size의 조각을 찌르면 size-1 조각 2개로 쪼개지고(작을수록 빠름), 크기 1을 찌르면 사라짐.
+   * 조각을 모두 없애면 완주 — 처음 pieces개 × (2^size - 1)번 찌르기. 빈 곳 = 헛찌름(콤보 끊김).
+   * 좌표는 무대 기준 0~1 (무대는 정사각형). */
+  AIM: {
+    fork: {
+      pieces: 2, size: 3,                    // 큰 조각 2개 → 찌르기 14번
+      area: [0.08, 0.44, 0.92, 0.9],         // 조각이 굴러다니는 도마 영역 [왼, 위, 오른, 아래]
+      speed:  { 3: 0.12, 2: 0.2, 1: 0.3 },   // 크기별 이동 속도(무대 너비/초)
+      radius: { 3: 0.085, 2: 0.065, 1: 0.048 }, // 크기별 반지름(무대 너비 기준)
+      touchSlop: 0.03,                       // 손가락은 덜 정확하니 터치일 때 명중 범위를 이만큼 넓힘
+      hit: 'stab'                            // 찌를 때 소리
     }
   },
 
