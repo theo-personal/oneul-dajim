@@ -326,6 +326,25 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stage[data-mode="hold"].holding .layer.tool { animation: buzz .09s linear infinite; }
 .stage[data-mode="hold"].holding .layer.target .gfx { animation: spin .2s linear infinite; }
 
+/* 번갈아 치기(.stage[data-mode="alt"], LV2 수동 믹서기): 같은 게이지를 빠르기 표시로 씀, 좌우 신호 ◀ ▶ */
+.stage[data-mode="alt"] .holdbar {
+  display: block; position: absolute; left: 8%; right: 8%; top: 101%; height: 9%;
+  border-radius: 999px; background: var(--bg-deep); box-shadow: inset 0 2px 0 var(--line); overflow: hidden; pointer-events: none;
+}
+.stage[data-mode="alt"] .holdbar .fill { transition: width .08s linear; }
+.stage[data-mode="alt"].holding .holdbar .fill { background: var(--accent-dark); }
+.stage[data-mode="alt"].holding .layer.target .gfx { animation: spin .25s linear infinite; }
+.stage[data-mode="alt"]::before,
+.stage[data-mode="alt"]::after {
+  position: absolute; top: 40%; font-size: clamp(28px, 9vw, 44px); color: var(--ink-soft); opacity: .25;
+  transition: opacity .08s; pointer-events: none;
+}
+.stage[data-mode="alt"]::before { content: '◀'; left: -2%; }
+.stage[data-mode="alt"]::after  { content: '▶'; right: -2%; }
+.stage[data-mode="alt"][data-next=""]::before, .stage[data-mode="alt"][data-next=""]::after,
+.stage[data-mode="alt"][data-next="L"]::before,
+.stage[data-mode="alt"][data-next="R"]::after { opacity: .9; color: var(--accent-dark); }
+
 /* 박자 맥박(.pulse): 박자마다 판정선·고리가 한 번 뜀 / 카운트 글자 */
 .stage[data-rhythm="lane"].pulse .lane .hitline { animation: beatPulse .16s ease-out; }
 .stage[data-rhythm="ring"].pulse .layer.target::before { animation: beatPulse .2s ease-out; }

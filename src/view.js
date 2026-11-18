@@ -288,6 +288,13 @@ const View = (() => {
       stage.style.setProperty('--p0', h.perfect[0]); stage.style.setProperty('--p1', h.perfect[1]);
       stage.style.setProperty('--g', 0);
     }
+    if (lv.mode === 'alt') {                       // 빠르기 게이지: 초록 = zone, 진한 초록 없음
+      const a = C.ALT[lv.chart];
+      stage.style.setProperty('--z0', a.zone[0] / a.max); stage.style.setProperty('--z1', a.zone[1] / a.max);
+      stage.style.setProperty('--p0', 0); stage.style.setProperty('--p1', 0);
+      stage.style.setProperty('--g', 0);
+      stage.dataset.next = '';
+    }
     const chart = lv.mode === 'timing' ? C.RHYTHM.charts[lv.chart] : null;
     stage.dataset.rhythm = chart ? chart.view : '';
     stage.style.setProperty('--pestle', 0);
@@ -391,6 +398,26 @@ const View = (() => {
   function renderHold(g, motor) {
     $('stage').style.setProperty('--g', g);
     if ($('stage').classList.contains('holding')) Sound.motor(motor, g);
+  }
+
+  /* 번갈아 치기: 진행(연속값)·좌우 신호·안내 글자 */
+  function renderProgress(d) {
+    setBar($('progBar'), d.taps / d.level.taps);
+    if (d.stageChanged) renderGarlic(d.stage, true);
+    if (d.taps >= d.level.taps) $('stage').classList.add('done');
+  }
+  function altTap(side, hit) {
+    const stage = $('stage');
+    stage.dataset.next = side === 'L' ? 'R' : 'L';     // 다음에 칠 쪽을 밝힘
+    restartClass(stage, 'hit');
+    Sound.hit(hit, C.RHYTHM.volume.ratchet, C.RHYTHM.pitchJitter);
+  }
+  function altCue(kind) {
+    const pop = document.createElement('span');
+    pop.className = 'pop judge ' + (kind === 'inZone' ? 'good' : 'miss');
+    pop.textContent = C.RHYTHM.words[kind];
+    $('fx').appendChild(pop);
+    while ($('fx').children.length > 40) $('fx').firstChild.remove();
   }
 
   /* 음표 줄: xs[k] = 박자 k까지 남은 거리(0=판정선, 1=오른쪽 끝). next보다 앞의 박자는 판정이 끝나 숨김 */
@@ -650,7 +677,11 @@ const View = (() => {
     $('app').dataset.sound = Sound.on ? 'on' : 'off';
 
     /* 마늘 터치: pointerdown이 가장 빠름. 확대·스크롤 막기 */
-    $('stage').addEventListener('pointerdown', e => { e.preventDefault(); G.tap(e.timeStamp); });
+    $('stage').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const r = $('stage').getBoundingClientRect();
+      G.tap(e.timeStamp, e.clientX < r.left + r.width / 2 ? 'L' : 'R');   // 번갈아 치기 레벨용 좌우
+    });
     $('stage').addEventListener('contextmenu', e => e.preventDefault());
     /* 떼기(길게 누르기 레벨): 손가락·마우스를 떼거나 화면 밖으로 나가면 */
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('stage').addEventListener(t, e => G.release(e.timeStamp)));
@@ -662,6 +693,13 @@ const View = (() => {
 
     /* PC 스페이스바: 누르고 있기(repeat)는 1번만. 플레이 중에는 버튼이 눌리지 않게 막음 */
     const playing = () => $('app').dataset.screen === 'play';
+    /* PC 방향키·A·D: 번갈아 치기 레벨에서만 왼쪽·오른쪽 */
+    const SIDE = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R' };
+    document.addEventListener('keydown', e => {
+      if (!SIDE[e.code] || !playing() || $('stage').dataset.mode !== 'alt') return;
+      e.preventDefault();
+      if (!e.repeat) G.tap(e.timeStamp, SIDE[e.code]);
+    });
     document.addEventListener('keydown', e => {
       if (e.code !== 'Space' && e.key !== ' ') return;
       if (!playing()) return;
@@ -692,7 +730,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue,
     schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()

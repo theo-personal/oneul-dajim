@@ -27,7 +27,7 @@ const CONFIG = {
    * 필요 속도 = taps ÷ timeLimit → LV1 초당 1.2회 ~ LV6 초당 4.6회 */
   LEVELS: [
     { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '꾹 눌렀다가 초록에서 떼기!',        taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer', mode: 'hold', chart: 'mixer' },
-    { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '손잡이 돌리듯 쉬지 말고 연타!',     taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer' },
+    { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '왼쪽·오른쪽 번갈아 일정하게 돌려!', taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer', mode: 'alt', chart: 'crank' },
     { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
     { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
     { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong' },
@@ -69,10 +69,11 @@ const CONFIG = {
       hat:   { type: 'noise', filter: 'highpass', freq: 7000, seconds: 0.035 },  // 엇박 「치」
       chop:  { type: 'noise', filter: 'bandpass', freq: 2400, q: 1.2, seconds: 0.07 },  // 칼 「탁」
       thump: { type: 'tone',  from: 110, to: 38,  seconds: 0.28, noise: 0.5 },  // 절구 「쿵」(묵직한 저음 + 잡음)
+      ratchet: { type: 'noise', filter: 'bandpass', freq: 1300, q: 3, seconds: 0.045 },  // 수동 믹서 「드륵」
       miss:  { type: 'tone',  from: 320, to: 260, seconds: 0.05 }
     },
     volume: {                    // 소리 크기
-      kick: 0.22, accent: 0.34, click: 0.18, hat: 0.07,
+      kick: 0.22, accent: 0.34, click: 0.18, hat: 0.07, ratchet: 0.25,
       hit: { perfect: 0.55, good: 0.38 }, miss: 0.08
     },
     pitchJitter: 0.08,           // 치는 소리 높낮이 ±무작위 (같은 소리 반복이 덜 기계적으로)
@@ -80,7 +81,8 @@ const CONFIG = {
     ringScale: 2.2,              // (ring) 다가오는 고리의 처음 크기(마늘 기준 배수) → 박자 순간 1배
     pestleRise: 0.3,             // (ring) 박자 뒤 공이가 올라가는 구간(박자 간격 대비). 나머지는 가속하며 떨어짐
     words: { perfect: '완벽!', good: '좋아', miss: '빗나감', missed: '놓침', empty: '헛손질', early: '빨라요', late: '늦어요',
-             weak: '약해요', overheat: '과열!' },   // weak·overheat = 길게 누르기(HOLD) 레벨
+             weak: '약해요', overheat: '과열!',    // 길게 누르기(HOLD) 레벨
+             inZone: '좋아요!', slow: '느려요', fast: '너무 빨라요', same: '반대쪽!' },  // 번갈아 치기(ALT) 레벨
     countWords: ['하나', '둘', '셋', '넷']   // 카운트 박자에 띄우는 글자
   },
 
@@ -96,6 +98,23 @@ const CONFIG = {
       power: { perfect: 3, good: 2, miss: 0 },   // 6칸 = 완벽 2번 또는 좋아 3번 (몸풀기)
       hit: 'thump',              // 떼는 순간 소리
       motor: { from: 90, to: 420, volume: 0.07 }  // 누르는 동안 모터 소리(게이지에 따라 높아짐)
+    }
+  },
+
+  /* ---------- 번갈아 치기 레벨 (개선 방향 7장 — LV2 수동 믹서기 「돌려!」) ----------
+   * mode: 'alt' 인 레벨은 화면 왼쪽·오른쪽(PC ← →, A·D)을 번갈아 칩니다. 같은 쪽 연속은 「반대쪽!」.
+   * 번갈아 치는 빠르기(초당 번수, 최근 탭 간격의 이동 평균)가 zone 안에 있을 때만 초당 gain칸씩 진행.
+   * 너무 느리거나(마지막 탭 뒤 stallSeconds 지나면 0) 너무 빠르면 진행 없음 — 「일정하게 돌리는」 맛. */
+  ALT: {
+    crank: {
+      zone: [3.0, 6.5],          // 초록 구간: 초당 번갈아 치는 횟수
+      max: 9,                    // 게이지 끝 = 초당 9번
+      smooth: 0.4,               // 빠르기 이동 평균에서 새 탭의 비중
+      stallSeconds: 0.5,         // 이만큼 안 치면 손잡이가 멈춤(빠르기 0)
+      gain: 4,                   // 초록 구간에서 초당 진행 칸 → 10칸 = 2.5초
+      slowCueSeconds: 0.8,       // 치고 있는데 계속 느리면 이 간격마다 「느려요」
+      hit: 'ratchet',            // 한 번 칠 때 「드륵」
+      motor: { from: 70, to: 230, volume: 0.05 }  // 초록 구간에서 도는 소리
     }
   },
 
