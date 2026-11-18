@@ -66,12 +66,19 @@ const Game = (() => {
   }
 
   /* ---------- 판 시작 ---------- */
+  /* 비교 시험용: 주소 뒤 ?lv=3 이면 그 레벨부터 (CONFIG.DEMO.levelParam) */
+  function startIndex() {
+    if (!C.DEMO.levelParam) return 0;
+    const n = parseInt(new URLSearchParams(location.search).get('lv'), 10);
+    return n >= 1 && n <= LEVELS.length ? n - 1 : 0;
+  }
+
   function start() {
     const p = plays();
     if (!p.unlimited && p.left <= 0) return showEnd();
     usePlay();
     S.run = {
-      index: 0,
+      index: startIndex(),
       score: 0,
       levelScores: [],
       anger: C.ANGER.start,
@@ -95,7 +102,8 @@ const Game = (() => {
   /* 미션 팝업 → 자동으로 플레이 시작 (기획서 3-5) */
   function startLevel() {
     clearTimers();
-    S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0 };
+    S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0,
+             judgedBeat: -1, freezeUntil: 0, frozenT: 0 };  // 아래 셋은 타이밍 레벨 전용
     const lv = level();
     View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
     S.phase = 'mission';
@@ -126,6 +134,7 @@ const Game = (() => {
 
   function elapsed() {
     const lv = S.lv;
+    if (S.phase === 'play' && performance.now() < lv.freezeUntil) return lv.frozenT;
     return lv.elapsedBefore + (S.phase === 'play' ? (performance.now() - lv.startedAt) / MS : 0);
   }
 
@@ -154,9 +163,11 @@ const Game = (() => {
     if (S.phase !== 'play') return;
     const limit = level().timeLimit;
     const t = elapsed();
+    if (level().mode === 'timing' && S.lv.taps >= level().taps && performance.now() >= S.lv.freezeUntil) { clear(); return; }
     if (t >= limit) { View.renderTime(0, limit); fail(); return; }
     View.renderTime(limit - t, limit);
-    if (S.run.combo > 0 && performance.now() - S.lv.lastTapAt > C.COMBO.gapSeconds * MS) breakCombo();
+    if (level().mode === 'timing') View.renderPestle(t, beatOffset(t).dt);
+    else if (S.run.combo > 0 && performance.now() - S.lv.lastTapAt > C.COMBO.gapSeconds * MS) breakCombo();
     S.raf = requestAnimationFrame(loop);
   }
 
@@ -167,6 +178,7 @@ const Game = (() => {
     const run = S.run;
     const now = performance.now();
     if (elapsed() >= lv.timeLimit) { fail(); return; }
+    if (lv.mode === 'timing') { tapTiming(lv, now); return; }
 
     // 매크로 방지: 최근 1초 동안 maxTapsPerSecond번을 넘으면 무시하고 콤보도 끊음 (기획서 3-5)
     S.lv.tapTimes = S.lv.tapTimes.filter(t => now - t < MS);
@@ -195,6 +207,54 @@ const Game = (() => {
     View.renderCombo(comboView(true, tier > before));
 
     if (S.lv.taps >= lv.taps) clear();
+  }
+
+  /* ---------- 타이밍 레벨 (개선 방향 7장, 시험작 LV3 절구) ----------
+   * 공이는 t = period/2 + k·period 에 바닥. 가장 가까운 바닥 k와의 차이 dt로 판정. */
+  function beatOffset(t) {
+    const P = C.RHYTHM.periodSeconds;
+    const k = Math.max(0, Math.round((t - P / 2) / P));
+    return { k, dt: t - (P / 2 + k * P) };
+  }
+
+  function tapTiming(lv, now) {
+    const R = C.RHYTHM;
+    const run = S.run;
+    const t = elapsed();
+    if (now < S.lv.freezeUntil || S.lv.taps >= lv.taps) return;  // 멈춤 중·다 채운 뒤 탭은 무시
+    const { k, dt } = beatOffset(t);
+    if (k === S.lv.judgedBeat) return;                // 이번 바닥은 이미 판정함 (연타해도 이득 없음)
+    S.lv.judgedBeat = k;
+    const off = Math.abs(dt);
+    const judge = off <= R.perfectSeconds ? 'perfect' : off <= R.goodSeconds ? 'good' : 'miss';
+
+    // 콤보: 맞으면 이어지고 빗나가면 끊김
+    const before = tierIndex(run.combo);
+    run.combo = judge === 'miss' ? 0 : run.combo + 1;
+    S.lv.lastTapAt = now;
+    const tier = tierIndex(run.combo);
+    S.lv.bestTier = Math.max(S.lv.bestTier, tier);
+    if (judge === 'perfect') { S.lv.crits += 1; run.crits += 1; }   // 점수는 크리티컬 보너스와 같게
+
+    // 맞는 순간 멈춤: 그동안 시간·공이가 멈췄다가 이어서 흐름
+    const stop = R.hitstopMs[judge] || 0;
+    if (stop) {
+      S.lv.frozenT = t;
+      S.lv.freezeUntil = now + stop;
+      S.lv.startedAt += stop;
+    }
+
+    S.lv.taps = Math.min(lv.taps, S.lv.taps + R.power[judge]);
+    const ratio = S.lv.taps / lv.taps;
+    let stage = 0;
+    C.GARLIC_STAGES.forEach((s, i) => { if (ratio >= s.at) stage = i; });
+    const stageChanged = stage !== S.lv.stage;
+    S.lv.stage = stage;
+
+    View.renderJudge({ level: lv, taps: S.lv.taps, stage, stageChanged, judge });
+    View.renderCombo(comboView(judge !== 'miss', tier > before));
+
+    // 다 채웠으면 클리어는 loop()가 멈춤이 끝난 뒤 처리 (일시정지로 타이머가 지워져도 안전)
   }
 
   /* ---------- 레벨 클리어 (기획서 3-1, 3-2) ---------- */

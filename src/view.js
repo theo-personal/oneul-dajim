@@ -100,13 +100,13 @@ const View = (() => {
     const cache = {};
     let ctx = null;
     let on = Store.get('sound', true);
-    function tone() {
-      const T = C.SOUND.fallbackTone;
+    function tone(opt) {
+      const T = opt || C.SOUND.fallbackTone;
       try {
         ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'triangle';
-        o.frequency.value = T.freq;
+        o.frequency.value = T.freq * (1 + (Math.random() * 2 - 1) * (T.jitter || 0));
         g.gain.setValueAtTime(T.volume, ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(T.volume / 100, ctx.currentTime + T.seconds);
         o.connect(g).connect(ctx.destination);
@@ -126,6 +126,7 @@ const View = (() => {
       get on() { return on; },
       toggle() { on = !on; Store.set('sound', on); return on; },
       preload(names) { names.forEach(load); },
+      tone(opt) { if (on) tone(opt); },
       play(name, fallback) {
         if (!on) return;
         const a = load(name);
@@ -210,6 +211,9 @@ const View = (() => {
     const stage = $('stage');
     stage.classList.remove('hit', 'done');
     toolLayers(stage, lv);
+    stage.dataset.mode = lv.mode || '';
+    stage.style.setProperty('--pestle', 0);
+    stage.style.setProperty('--near', 0);
     stage.setAttribute('aria-label', lv.name + '로 마늘 패기 (탭 또는 스페이스바)');
     renderGarlic(0, false);
     $('fx').innerHTML = '';
@@ -274,6 +278,46 @@ const View = (() => {
     }
     Sound.play('sfx-' + lv.key, true);
     // 다 쓴 효과 글자는 지움
+    while (fx.children.length > 40) fx.firstChild.remove();
+  }
+
+  /* 타이밍 레벨: 공이 높이(0=위, 1=바닥)와 바닥 근처 신호(--near) */
+  function renderPestle(t, dt) {
+    const R = C.RHYTHM;
+    const stage = $('stage');
+    stage.style.setProperty('--pestle', (1 - Math.cos(2 * Math.PI * t / R.periodSeconds)) / 2);
+    stage.style.setProperty('--near', Math.max(0, 1 - Math.abs(dt) / R.nearSeconds));
+  }
+
+  /* 타이밍 판정: 완벽 / 좋아 / 빗나감 */
+  function renderJudge(d) {
+    const R = C.RHYTHM;
+    const lv = d.level;
+    const stage = $('stage');
+    setBar($('progBar'), d.taps / lv.taps);
+    if (d.stageChanged) renderGarlic(d.stage, true);
+    if (d.taps >= lv.taps) stage.classList.add('done');
+    stage.dataset.judge = d.judge;
+    restartClass(stage, 'hit');
+    if (d.judge === 'perfect') restartClass($('s-play'), 'shake-crit');
+    else if (d.judge === 'good') restartClass($('s-play'), 'shake-soft');
+
+    const fx = $('fx');
+    const pop = document.createElement('span');
+    pop.className = 'pop judge ' + d.judge;
+    pop.textContent = R.words[d.judge];
+    fx.appendChild(pop);
+    const crumbs = R.crumbs[d.judge];
+    for (let i = 0; i < crumbs; i++) {
+      const c = document.createElement('i');
+      c.className = 'crumb';
+      c.style.setProperty('--rx', Math.random());
+      c.style.setProperty('--ry', Math.random());
+      fx.appendChild(c);
+    }
+    const ms = R.vibrateMs[d.judge];
+    if (ms && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* 진동 없음 */ } }
+    Sound.tone(Object.assign({ jitter: R.pitchJitter }, R.tones[d.judge]));
     while (fx.children.length > 40) fx.firstChild.remove();
   }
 
@@ -513,7 +557,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge,
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };

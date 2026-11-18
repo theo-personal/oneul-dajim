@@ -17,7 +17,8 @@ const CONFIG = {
   /* 시연 모드: 발표 때 켜기 */
   DEMO: {
     disableDailyLimit: false,    // true면 하루 제한 없음
-    showResetButton: false       // true면 홈에 "횟수 초기화" 버튼 표시
+    showResetButton: false,      // true면 홈에 "횟수 초기화" 버튼 표시
+    levelParam: true             // true면 주소 뒤 ?lv=3 으로 그 레벨부터 시작(비교 시험용)
   },
 
   /* ---------- 레벨별 도구 6종 (기획서 2-2) ----------
@@ -27,11 +28,34 @@ const CONFIG = {
   LEVELS: [
     { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '버튼만 누르면 끝! 가볍게 몸 풀자',  taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer' },
     { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '손잡이 돌리듯 쉬지 말고 연타!',     taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer' },
-    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 5.8, sound: '쿵! 쿵!',       mission: '묵직하게 빻아 버려라!',             taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar' },
+    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 5.8, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing' },
     { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 6.2, sound: '탁탁탁',        mission: '리듬 타며 잘게 다져라!',            taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife' },
     { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong' },
     { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '최종 보스! 끝까지 찔러라!',         taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork' }
   ],
+
+  /* ---------- 타이밍 레벨 (개선 방향 7장 — 시험작: LV3 절구) ----------
+   * mode: 'timing' 인 레벨은 연타 대신 「공이가 바닥에 닿는 순간」 맞춰 칩니다.
+   * 공이는 periodSeconds마다 한 번 오르내리고, 한 번 내려올 때 판정은 1번(첫 탭)만.
+   * 판정마다 power만큼 진행(레벨의 taps를 채우면 클리어). 연타하면 첫 탭이 빗나가서 손해.
+   * perfect는 점수에서 크리티컬과 같은 보너스를 받습니다(CRITICAL.bonusPerLevel). */
+  RHYTHM: {
+    periodSeconds: 0.8,          // 공이 한 번 오르내리는 시간 → 5.8초에 바닥 7번
+    perfectSeconds: 0.07,        // 바닥 순간 앞뒤 이 안이면 완벽
+    goodSeconds: 0.15,           // 이 안이면 좋아, 밖이면 빗나감
+    power: { perfect: 3, good: 2, miss: 0 },   // 14 = 완벽 5번 또는 완벽 3·좋아 3
+    hitstopMs: { perfect: 90, good: 40 },      // 맞는 순간 멈춤(묵직함)
+    vibrateMs: { perfect: 45, good: 18, miss: 0 },
+    tones: {                     // 효과음 파일이 없을 때 합성음 (높낮이는 ±pitchJitter 무작위)
+      perfect: { freq: 70,  seconds: 0.16, volume: 0.35 },
+      good:    { freq: 110, seconds: 0.10, volume: 0.22 },
+      miss:    { freq: 320, seconds: 0.05, volume: 0.08 }
+    },
+    pitchJitter: 0.1,
+    crumbs: { perfect: 9, good: 3, miss: 0 },  // 튀는 마늘 조각 수
+    nearSeconds: 0.3,            // 바닥 순간 이 시간 전부터 마늘 둘레 신호 고리가 밝아짐
+    words: { perfect: '완벽!', good: '좋아', miss: '빗나감' }
+  },
 
   /* ---------- 다져지는 단계 (기획서 2-3) ----------
    * 1쪽을 패는 동안 진행률(친 횟수 / 탭 수)에 따라 그림이 바뀜.

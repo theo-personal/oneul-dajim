@@ -257,6 +257,30 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stage .layer.target.changed .gfx { animation: stagePop .22s ease-out; }
 .stage.done .layer.target .gfx { animation: stagePop .3s ease-out; }
 
+/* 타이밍 레벨 (.stage[data-mode="timing"], 시험작 LV3 절구)
+ *   --pestle: 공이 높이 0(위)~1(바닥), --near: 바닥 순간에 가까울수록 1 → 마늘 둘레 신호 고리
+ *   [data-judge]: 마지막 판정 perfect / good / miss */
+.stage[data-mode="timing"][data-tool="mortar"] .layer.tool {
+  transform: rotate(calc(14deg - 10deg * var(--pestle, 0))) translateY(calc(-28% + 58% * var(--pestle, 0)));
+}
+.stage[data-mode="timing"].hit .layer.tool { animation: none; }
+.stage[data-mode="timing"] .layer.target::after {
+  content: ''; position: absolute; inset: -14%; border-radius: 50%;
+  border: 4px solid var(--gold); opacity: var(--near, 0);
+  transform: scale(calc(1.25 - .25 * var(--near, 0)));
+}
+.stage[data-mode="timing"][data-judge="perfect"].hit .layer.target .gfx { animation: squash .26s ease-out; }
+.stage[data-mode="timing"][data-judge="miss"].hit .layer.target .gfx { animation: none; }
+.fx .pop.judge {
+  left: 50%; top: 14%; transform: translateX(-50%);
+  font-size: clamp(30px, 10vw, 46px);
+  animation: critPop .6s ease-out forwards;
+}
+.fx .pop.judge.perfect { color: var(--danger); font-size: clamp(36px, 12vw, 56px); }
+.fx .pop.judge.good { color: var(--combo); }
+.fx .pop.judge.miss { color: var(--ink-soft); font-size: clamp(22px, 7vw, 30px); }
+#s-play.shake-soft { animation: shakeSoft .14s linear; }
+
 #s-play.shake-strong { animation: shakeStrong .18s linear; }
 #s-play.shake-crit { animation: shakeStrong .26s linear; }
 
@@ -534,6 +558,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); }
   60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 3px); }
 }
+@keyframes shakeSoft { 30% { transform: translate(-3px, 2px); } 70% { transform: translate(2px, -2px); } }
 @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes bump { 50% { transform: scale(1.25); } }
 @keyframes tierUp { 0% { transform: translateX(-50%) scale(.6); } 60% { transform: translateX(-50%) scale(1.25); } 100% { transform: translateX(-50%) scale(1); } }
