@@ -373,6 +373,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .lvl { font-family: var(--font-title); font-size: 18px; letter-spacing: 2px; color: var(--accent-dark); }
 .tool-tag { padding: 6px 14px; border-radius: 999px; background: var(--bg); font-size: 14px; font-weight: 600; }
 .mission { font-family: var(--font-title); font-size: 26px; line-height: 1.3; word-break: keep-all; }
+#pClear .next-lv { margin-top: 14px; display: grid; gap: 6px; justify-items: center; }
+#pClear .next-lv .mission { font-size: 22px; }
 .mission::before { content: '미션: '; color: var(--accent-dark); }
 /* 팝업이 자동으로 넘어가기까지 남은 시간 (--dur은 view.js가 config 값으로 넣음) */
 .auto-bar { width: 70%; height: 5px; margin-top: 8px; border-radius: 99px; background: var(--bg-deep); overflow: hidden; }

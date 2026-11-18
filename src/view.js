@@ -378,13 +378,19 @@ const View = (() => {
       Sound.play('sfx-countdown', false);
     }
     if (panel === 'score') {
-      $('clearTitle').textContent = 'LV' + d.level.level + ' CLEAR!';
+      $('clearTitle').textContent = 'LV' + d.level.level + ' ' + (d.done ? C.TEXT.levelDone : C.TEXT.timeUp);
+      $('clearNext').hidden = !d.next;
+      if (d.next) {
+        $('clearNextTool').textContent = C.TEXT.nextLabel + ' · LV' + d.next.level + ' ' + d.next.name;
+        $('clearNextMission').textContent = d.next.mission;
+      }
+      $('clearSkip').textContent = d.next ? C.TEXT.skipHint : '';
       $('clearPts').textContent = '+' + d.points.toLocaleString('ko-KR') + '점';
       $('clearBonus').hidden = !d.bonus;
       $('clearBonus').textContent = '6쪽 완주 보너스 +' + (d.bonus || 0).toLocaleString('ko-KR') + '점';
       autoBar('pClear', d.seconds);
       renderDots(d.index + 1, false);
-      Sound.play('sfx-clear', false);
+      if (d.done) Sound.play('sfx-clear', false);
     }
     if (panel === 'fail') {
       $('failLv').textContent = 'LV' + d.level.level + ' ' + d.level.name;
@@ -530,6 +536,11 @@ const View = (() => {
     /* 마늘 터치: pointerdown이 가장 빠름. 확대·스크롤 막기 */
     $('stage').addEventListener('pointerdown', e => { e.preventDefault(); G.tap(e.timeStamp); });
     $('stage').addEventListener('contextmenu', e => e.preventDefault());
+    /* 미션·점수 장면은 탭하면 바로 넘김 (개선 방향 ④) */
+    $('overlay').addEventListener('pointerdown', e => {
+      const p = $('overlay').dataset.panel;
+      if (p === 'intro' || p === 'clear') { e.preventDefault(); G.tap(e.timeStamp); }
+    });
 
     /* PC 스페이스바: 누르고 있기(repeat)는 1번만. 플레이 중에는 버튼이 눌리지 않게 막음 */
     const playing = () => $('app').dataset.screen === 'play';

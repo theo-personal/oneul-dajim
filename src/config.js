@@ -81,8 +81,9 @@ const CONFIG = {
   /* ---------- 연출 시간 (기획서 3-5 팝업 시간, 6장) ----------
    * 제한시간은 미션 팝업이 닫힌 뒤부터 잼. 팝업이 떠 있는 동안은 시간도 콤보 간격도 안 감 */
   TIMING: {
-    missionPopupSeconds: 3.5,    // 미션 팝업 "LEVEL 3 · 절구 · 미션" 표시 후 자동 시작
-    scorePopupSeconds: 2.8,      // 점수 팝업 "LV3 CLEAR! +540점" 표시 후 다음 미션
+    missionPopupSeconds: 2.2,    // 첫 레벨 미션 팝업 표시 후 자동 시작 (3.5 → 2.2, 테스트 의견 T3)
+    scorePopupSeconds: 1.8,      // 점수 + 다음 도구 안내를 한 장면에 보여 준 뒤 바로 다음 레벨 (2.8+3.5 → 1.8, T3)
+    skipAfterSeconds: 0.6,       // 안내 장면은 이 시간이 지나면 탭(스페이스)으로 바로 넘길 수 있음
     countdownFrom: 3,            // 앱을 벗어났다 돌아오면 3·2·1 후 재개 (기획서 3-5)
     countStepSeconds: 0.5,       // 3, 2, 1 숫자 하나당 시간
     failToResultSeconds: 1.5,    // 이어하기를 다 쓴 뒤 FAIL → 결과 화면으로 넘어가는 시간
@@ -212,6 +213,10 @@ const CONFIG = {
   TEXT: {
     tagline: '퇴근길에 쌓인 화를 마늘에 풀고, 끝까지 다진 만큼 오늘의 저녁 메뉴를 받는 게임',
     failLine: '아깝다! 조금만 더 빨랐으면',   // FAIL 화면 한 줄 (숫자 서브 멘트는 쓰지 않음, 기획서 3-5)
+    levelDone: 'CLEAR!',                     // 다 다졌을 때 점수 장면 제목
+    timeUp: '시간 끝!',                      // 시간 안에 못 다졌을 때 — FAIL 없이 다진 만큼 점수 (개선 방향 ①)
+    nextLabel: '다음',
+    skipHint: '탭하면 바로 시작',
     critical: '크리티컬!',
     maxCombo: 'MAX COMBO'
   },

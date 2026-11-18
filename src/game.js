@@ -24,12 +24,14 @@ const Game = (() => {
     timers: [],
     raf: 0,
     resumeTo: null,   // 'level' = 미션 팝업부터, 'play' = 하던 곳부터
-    nickCreated: false
+    nickCreated: false,
+    skip: null        // 안내 장면을 탭으로 넘길 때 할 일
   };
 
   /* ---------- 타이머 ---------- */
   function later(seconds, fn) { S.timers.push(setTimeout(fn, seconds * MS)); }
   function clearTimers() {
+    S.skip = null;
     S.timers.forEach(clearTimeout);
     S.timers = [];
     cancelAnimationFrame(S.raf);
@@ -99,16 +101,31 @@ const Game = (() => {
 
   function level() { return LEVELS[S.run.index]; }
 
-  /* 미션 팝업 → 자동으로 플레이 시작 (기획서 3-5) */
-  function startLevel() {
+  /* 미션 팝업 → 자동으로 플레이 시작 (기획서 3-5).
+   * intro=false: 점수 장면에서 다음 도구를 이미 보여 줬으니 바로 시작 (개선 방향 ④) */
+  function startLevel(intro = true) {
     clearTimers();
     S.lv = { taps: 0, stage: 0, elapsedBefore: 0, startedAt: 0, tapTimes: [], lastTapAt: 0, bestTier: 0, crits: 0,
              nextBeat: 0, holdUntil: 0, lastTick: -1 };  // 이 셋은 타이밍 레벨 전용
     const lv = level();
     View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger });
+    if (!intro) { View.overlay(null); beginPlay(); return; }
     S.phase = 'mission';
     View.overlay('mission', { level: lv, seconds: C.TIMING.missionPopupSeconds });
-    later(C.TIMING.missionPopupSeconds, () => { View.overlay(null); beginPlay(); });
+    wait(C.TIMING.missionPopupSeconds, () => { View.overlay(null); beginPlay(); });
+  }
+
+  /* 안내 장면 대기: 정한 시간이 지나거나, skipAfterSeconds 뒤 탭하면 바로 다음으로 */
+  function wait(seconds, fn) {
+    S.skip = { fn, after: performance.now() + C.TIMING.skipAfterSeconds * MS };
+    later(seconds, () => { S.skip = null; fn(); });
+  }
+  function skipWait(at) {
+    const sk = S.skip;
+    if (!sk || (at || performance.now()) < sk.after) return;
+    S.skip = null;
+    clearTimers();
+    sk.fn();
   }
 
   /* 3·2·1 (앱을 벗어났다 돌아왔을 때만) */
@@ -163,8 +180,8 @@ const Game = (() => {
     const limit = level().timeLimit;
     const t = elapsed();
     const timing = level().mode === 'timing';
-    if (timing && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(); return; }
-    if (t >= limit) { View.renderTime(0, limit); fail(); return; }
+    if (timing && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(true); return; }
+    if (t >= limit) { View.renderTime(0, limit); clear(false); return; }
     View.renderTime(limit - t, limit);
     if (timing) rhythmFrame(t);
     else if (S.run.combo > 0 && performance.now() - S.lv.lastTapAt > C.COMBO.gapSeconds * MS) breakCombo();
@@ -173,11 +190,12 @@ const Game = (() => {
 
   /* ---------- 다지기 ---------- */
   function tap(at) {
+    if (S.phase === 'mission' || S.phase === 'score') { skipWait(at); return; }
     if (S.phase !== 'play') return;
     const lv = level();
     const run = S.run;
     const now = performance.now();
-    if (elapsed() >= lv.timeLimit) { fail(); return; }
+    if (elapsed() >= lv.timeLimit) { clear(false); return; }
     if (lv.mode === 'timing') { tapTiming(lv, at || now); return; }
 
     // 매크로 방지: 최근 1초 동안 maxTapsPerSecond번을 넘으면 무시하고 콤보도 끊음 (기획서 3-5)
@@ -206,7 +224,7 @@ const Game = (() => {
     View.renderTap({ level: lv, taps: S.lv.taps, stage, stageChanged, critical });
     View.renderCombo(comboView(true, tier > before));
 
-    if (S.lv.taps >= lv.taps) clear();
+    if (S.lv.taps >= lv.taps) clear(true);
   }
 
   /* ---------- 타이밍 레벨 (개선 방향 7장, 시험작 LV3 절구 — 리듬게임식) ----------
@@ -279,35 +297,37 @@ const Game = (() => {
   }
 
   /* ---------- 레벨 클리어 (기획서 3-1, 3-2) ---------- */
-  function clear() {
+  /* done = 다 다짐(완주), false = 시간 끝 — FAIL 없이 다진 만큼 점수를 받고 다음 도구로 (개선 방향 ①) */
+  function clear(done) {
     const lv = level();
-    const t = Math.max(elapsed(), Number.EPSILON);
+    const t = Math.max(done ? elapsed() : lv.timeLimit, Number.EPSILON);
     freezeComboGap();
     S.phase = 'score';
     cancelAnimationFrame(S.raf);
 
-    const speed = lv.taps / t;
+    const speed = S.lv.taps / t;
     const mult = C.COMBO.tiers[S.lv.bestTier].mult;
     const critBonus = S.lv.crits * C.CRITICAL.bonusPerLevel * lv.level;
     const points = Math.round(speed * C.SCORE.perLevelBase * lv.level * mult + critBonus);
     const run = S.run;
     run.levelScores[run.index] = points;
     run.score += points;
-    run.anger = Math.max(0, run.anger - lv.relief);
-    run.cleared = lv.level;
+    run.anger = Math.max(0, run.anger - lv.relief * S.lv.taps / lv.taps);  // 다진 만큼 화가 풀림
+    if (done) run.cleared += 1;                                            // 완주한 레벨 수 (0~6)
 
     const last = run.index === LEVELS.length - 1;
-    const bonus = last ? C.SCORE.allClearBonus : 0;
+    const bonus = last && run.cleared === LEVELS.length ? C.SCORE.allClearBonus : 0;
     run.score += bonus;
 
     View.renderScore(run.score);
     View.renderAnger(run.anger);
-    View.overlay('score', { level: lv, index: run.index, points, bonus, seconds: C.TIMING.scorePopupSeconds });
+    // 점수와 다음 도구 안내를 한 장면에 (개선 방향 ④)
+    View.overlay('score', { level: lv, index: run.index, points, bonus, done, next: last ? null : LEVELS[run.index + 1], seconds: C.TIMING.scorePopupSeconds });
 
-    later(C.TIMING.scorePopupSeconds, () => {
+    wait(C.TIMING.scorePopupSeconds, () => {
       if (last) { finish(); return; }
       run.index += 1;
-      startLevel();
+      startLevel(false);
     });
   }
 
@@ -402,7 +422,7 @@ const Game = (() => {
   function resultData() {
     const run = S.run, rec = S.record;
     const relief = reliefPercent(run);
-    const metaText = (run.cleared ? 'LV' + run.cleared : 'LV1 실패') + ' · 화 ' + relief + '% 해소';
+    const metaText = '완주 ' + run.cleared + '/' + LEVELS.length + ' · 화 ' + relief + '% 해소';
     return {
       score: run.score, relief, metaText,
       allClear: run.cleared === LEVELS.length,
