@@ -212,7 +212,12 @@ const CONFIG = {
 
   /* ---------- 타격 연출 ---------- */
   FX: {
-    crumbsPerTap: 3              // 한 번 칠 때 튀는 마늘 조각 수
+    crumbsPerTap: 3,             // 한 번 칠 때 튀는 마늘 조각 수
+    // 마늘즙 방울(크림·노랑, 설계 5-5) — 판정이 좋을수록 많이. 잔인해 보이지 않게 빨간색은 쓰지 않음
+    juice: { perfect: 10, good: 6, mash: 3, alt: 2, stab: 5 },
+    juiceColors: ['#FFF3C4', '#FFE27A', '#FFD23F', '#FFFBEA'],
+    stainEvery: 2,               // 즙이 튈 때 이만큼마다 한 번 도마·절구에 얼룩이 남음
+    stainMax: 8                  // 한 레벨 동안 쌓이는 얼룩 최대 개수(다음 레벨에서 지워짐)
   },
 
   /* ---------- 점수 (기획서 3-2) ----------
@@ -350,6 +355,11 @@ const CONFIG = {
     imageDir: 'src/assets/images/',
     soundDir: 'src/assets/sounds/',
     extensions: ['svg', 'webp', 'png'],   // 이 순서로 찾아보고, 없으면 index.html 안의 임시 그래픽 사용
+    // 실제로 넣은 그림 파일 이름만 적는다. 여기 없는 이름은 요청하지 않고 바로 임시 그래픽을 씀
+    // (없는 파일을 찾느라 실패 요청 약 78개가 나던 것을 없앰 — 설계 9-2). 파일을 넣으면 여기에도 추가
+    available: [
+      'garlic-stage0', 'garlic-stage1', 'garlic-stage2', 'garlic-stage3', 'garlic-stage4'
+    ],
     // 임시 그래픽도 없으면 이름 글자(예: "포크")를 띄움
     fallbackToText: true
   }

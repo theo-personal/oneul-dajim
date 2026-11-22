@@ -22,7 +22,7 @@ try {
   await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
 
   await page.evaluate(o => {
-    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null };
+    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null, maxStains: 0, garlicImg: false, juice: 0 };
     addEventListener('error', e => T.errors.push(String(e.message)));
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
@@ -42,6 +42,12 @@ try {
           if (id && getComputedStyle(document.getElementById(id)).display !== 'none') T.popupsShown++;
         }
         if (panel === 'ko' && T.ko === null) { const k = document.getElementById('pKo'); T.ko = !!k && getComputedStyle(k).display !== 'none' ? k.dataset.done === 'true' : 'hidden'; }
+        if (ph === 'play') {
+          T.maxStains = Math.max(T.maxStains, document.querySelectorAll('.stain').length);
+          T.juice = Math.max(T.juice, document.querySelectorAll('.juice').length);
+          const gi = document.querySelector('#target img');
+          if (gi && /garlic-stage\d\.svg$/.test(gi.src)) T.garlicImg = true;
+        }
         const kb = document.getElementById('koBar');
         if (kb && ph === 'play') { const v = kb.style.getPropertyValue('--p'); if (T.koLast !== null && v !== T.koLast) T.koMoves++; T.koLast = v; }
         T.bigWords += document.querySelectorAll('.big-word').length > lastBigWordCount ? 1 : 0;
@@ -56,7 +62,7 @@ try {
           if (S.run.index !== lvIndex) {
             lvIndex = S.run.index; lastNote = -1;
             const cs = getComputedStyle(document.getElementById('s-play'));
-            T.levels.push({ key: lv.key, bg1: cs.getPropertyValue('--bg1').trim() });
+            T.levels.push({ key: lv.key, bg1: cs.getPropertyValue('--bg1').trim(), stainsAtStart: document.querySelectorAll('.stain').length });
           }
           const lazy = o.lazy && S.run.index === CONFIG.LEVELS.length - 1 && L.taps >= lv.taps / 2;
           if (lazy) T.lazyLevel = lv.key;
@@ -86,7 +92,8 @@ try {
   result = await page.evaluate(() => {
     const T = window.__T;
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
-    return { cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
+    return { imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -111,6 +118,12 @@ if (result) {
   if (full && (result.angerEnd !== 0 || result.ko !== true)) fails.push('완주했는데 화 ' + result.angerEnd + ' · K.O. ' + result.ko);
   if (OPTS.lazy && !OPTS.lv && (result.ko !== false || !(result.angerEnd > 0))) fails.push('덜 다졌는데 K.O. ' + result.ko + ' · 화 ' + result.angerEnd);
   if (result.resultRelief !== Math.min(100, Math.round(100 - result.angerEnd))) fails.push('결과 % ' + result.resultRelief + ' ≠ 100−화 ' + result.angerEnd);
+  // 작업 3: 있는 그림만 찾기(그림 실패 요청 0) · 마늘 그림 파일 · 즙·얼룩(다음 레벨에서 지워짐)
+  if (result.imgFails !== 0) fails.push('그림 요청 실패 ' + result.imgFails + '건');
+  if (!result.garlicImg) fails.push('마늘이 그림 파일로 안 보임');
+  if (result.juice < 1) fails.push('즙 방울이 안 보임');
+  if (result.maxStains < 1) fails.push('즙 얼룩이 안 쌓임');
+  if (result.levels.slice(1).some(l => l.stainsAtStart !== 0)) fails.push('다음 레벨 시작에 얼룩이 남음 ' + JSON.stringify(result.levels.map(l => l.stainsAtStart)));
   if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
 console.log(JSON.stringify(result));

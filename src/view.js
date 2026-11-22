@@ -38,6 +38,7 @@ const View = (() => {
   function probe(name) {
     if (name in found) return Promise.resolve(found[name]);
     if (probing[name]) return probing[name];
+    if (!C.ASSETS.available.includes(name)) { found[name] = false; return Promise.resolve(false); }  // 없는 파일은 요청하지 않음
     const exts = C.ASSETS.extensions.slice();
     probing[name] = new Promise(resolve => {
       const next = () => {
@@ -245,11 +246,40 @@ const View = (() => {
     w.textContent = text;
     w.style.setProperty('--s', strength);
     w.style.setProperty('--rx', Math.random());
+    w.addEventListener('animationend', () => w.remove());
     $('fx').appendChild(w);
   }
   /* 여러 번 칠 때 wordEvery번마다 한 번만 큰 의성어 */
   function everyWord(strength) {
     if (wordCount++ % C.LOOK.wordEvery === 0) bigWord(curLv && curLv.word, strength);
+  }
+  /* 마늘즙: 마늘 자리(또는 at={x,y} 0~1)에서 사방으로 튀는 방울. stainEvery번마다 얼룩 하나 */
+  let juiceCount = 0;
+  function juice(count, at) {
+    const F = C.FX, fx = $('fx');
+    for (let i = 0; i < count; i++) {
+      const j = document.createElement('i');
+      j.className = 'juice';
+      j.style.setProperty('--rx', Math.random());
+      j.style.setProperty('--ry', Math.random());
+      j.style.setProperty('--c', F.juiceColors[i % F.juiceColors.length]);
+      if (at) { j.style.left = (at.x * 100) + '%'; j.style.top = (at.y * 100) + '%'; }
+      j.addEventListener('animationend', () => j.remove());   // 다 튄 방울은 스스로 지움(개수 상한으로 지우면 방금 뜬 의성어까지 지워짐)
+      fx.appendChild(j);
+    }
+    if (count && juiceCount++ % F.stainEvery === 0) stain(at);
+  }
+  function stain(at) {
+    const box = $('stains');
+    if (box.children.length >= C.FX.stainMax) return;
+    const s = document.createElement('i');
+    s.className = 'stain';
+    const x = at ? at.x : 0.5, y = at ? at.y : 0.66;
+    s.style.left = ((x + (Math.random() - 0.5) * 0.36) * 100) + '%';
+    s.style.top = ((y + (Math.random() - 0.3) * 0.16) * 100) + '%';
+    s.style.setProperty('--size', 0.6 + Math.random() * 0.8);
+    s.style.setProperty('--rot', Math.round(Math.random() * 360) + 'deg');
+    box.appendChild(s);
   }
   function levelDone(d) {
     if (doneBurst || d.taps < d.level.taps) return;
@@ -316,7 +346,8 @@ const View = (() => {
     renderDots(d.index);
     const stage = $('stage');
     stage.classList.remove('hit', 'done');
-    curLv = lv; wordCount = 0; doneBurst = false;
+    curLv = lv; wordCount = 0; doneBurst = false; juiceCount = 0;
+    $('stains').innerHTML = '';                     // 얼룩은 레벨마다 새로
     $('s-play').style.setProperty('--bg1', lv.bg[0]);
     $('s-play').style.setProperty('--bg2', lv.bg[1]);
     toolLayers(stage, lv);
@@ -396,6 +427,7 @@ const View = (() => {
     const fx = $('fx');
     burst(C.LOOK.burst.mash);
     everyWord(C.LOOK.burst.mash);
+    juice(C.FX.juice.mash);
     levelDone(d);
     if (d.rushUp) {
       burst(C.LOOK.burst.rush);                                 // 연타 레벨: 러시 구간에 들어선 순간
@@ -465,6 +497,7 @@ const View = (() => {
     const stage = $('stage');
     burst(C.LOOK.burst.alt);
     everyWord(C.LOOK.burst.alt);
+    juice(C.FX.juice.alt);
     stage.dataset.next = side === 'L' ? 'R' : 'L';     // 다음에 칠 쪽을 밝힘
     restartClass(stage, 'hit');
     Sound.hit(hit, C.RHYTHM.volume.ratchet, C.RHYTHM.pitchJitter);
@@ -507,6 +540,7 @@ const View = (() => {
     if (hit) {
       burst(C.LOOK.burst.stab);
       bigWord(curLv && curLv.word, C.LOOK.burst.stab);
+      juice(C.FX.juice.stab, pos);
       for (let i = 0; i < C.RHYTHM.crumbs.good; i++) {
         const c = document.createElement('i');
         c.className = 'crumb';
@@ -545,6 +579,7 @@ const View = (() => {
     if (d.judge === 'perfect' || d.judge === 'good') {
       burst(C.LOOK.burst[d.judge]);
       bigWord(lv.word, C.LOOK.burst[d.judge]);
+      juice(C.FX.juice[d.judge]);
     }
     levelDone(d);
     if (d.judge === 'perfect') restartClass($('s-play'), 'shake-crit');

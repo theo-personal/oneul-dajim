@@ -483,6 +483,27 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   text-shadow: 0 3px 0 #fff, 0 0 12px rgba(255,255,255,.9);
   animation: popUp .55s ease-out forwards;
 }
+/* 마늘즙 방울(설계 5-5): 크림·노랑, 사방으로 튀었다 떨어짐 */
+.fx .juice {
+  position: absolute; left: 50%; top: 60%; z-index: 2;
+  width: 3.2%; aspect-ratio: 1; border-radius: 50% 50% 50% 0;
+  background: var(--c, #FFE27A); border: 1.5px solid var(--outline);
+  animation: juice .55s cubic-bezier(.2,.7,.4,1) forwards;
+}
+@keyframes juice {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(.4) rotate(0); }
+  100% { opacity: 0; transform: translate(calc(-50% + (var(--rx) - .5) * 1100%), calc(-50% + (var(--ry) - .75) * 900%)) scale(1) rotate(200deg); }
+}
+/* 얼룩: 도마·절구 위에 쌓였다가 다음 레벨에서 지워짐 */
+.stains { position: absolute; inset: 0; pointer-events: none; }
+.stains .stain {
+  position: absolute; width: calc(9% * var(--size, 1)); aspect-ratio: 1.4;
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  border-radius: 46% 54% 60% 40% / 55% 45% 55% 45%;
+  background: radial-gradient(circle at 40% 40%, rgba(255,236,150,.85), rgba(255,210,63,.55));
+  animation: stainIn .25s ease-out;
+}
+@keyframes stainIn { from { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(.2); opacity: 0; } }
 .fx .crumb {
   position: absolute; left: 49%; top: 60%;
   width: 3%; height: 3%; border-radius: 40%;
