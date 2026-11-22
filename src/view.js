@@ -358,7 +358,7 @@ const View = (() => {
     $('fx').innerHTML = '';
     setBar($('progBar'), 0);
     renderTime(lv.timeLimit, lv.timeLimit);
-    renderAnger(d.anger);
+    renderKo(d.anger, d.target);
   }
 
   function renderGarlic(stageIndex, animate) {
@@ -377,8 +377,10 @@ const View = (() => {
     $('timeRow').classList.toggle('low', left / limit < C.TIMING.lowTimeRatio);
   }
 
-  function renderAnger(anger) {
-    setBar($('angerBar'), anger / C.ANGER.start);
+  /* 화면 맨 위 K.O. 막대: 이름칸 = 화나게 한 것, 막대 = 남은 화(상대 체력) */
+  function renderKo(anger, target) {
+    setBar($('koBar'), anger / C.ANGER.start);
+    $('koName').textContent = target || C.TEXT.koDefault;
   }
 
   function renderTap(d) {
@@ -592,7 +594,7 @@ const View = (() => {
 
   /* ---------- 겹침 화면 ---------- */
   /* game.js의 이름 → HTML 패널 */
-  const PANELS = { mission: 'intro', count: 'count', score: 'clear', pick: 'pick' };
+  const PANELS = { mission: 'intro', count: 'count', score: 'clear', pick: 'pick', ko: 'ko' };
 
   function autoBar(panelId, seconds) {
     const bar = $(panelId).querySelector('.auto-bar');
@@ -616,6 +618,13 @@ const View = (() => {
       $('pickInput').value = '';
       $('pickInput').placeholder = A.customPlaceholder;
       $('pickInput').maxLength = A.maxLength;
+    }
+    if (panel === 'ko') {                           // 판 끝 K.O.! / ○○% 다짐 (설계 5-3)
+      const T = C.TEXT;
+      $('pKo').dataset.done = String(d.done);
+      $('koWord').textContent = d.done ? T.ko : T.partial.replace('{n}', d.percent);
+      $('koSub').textContent = d.done ? T.koSub.replace('{target}', d.target || T.koDefault) : T.partialSub;
+      if (d.done) burst(C.LOOK.burst.done);
     }
     if (panel === 'mission') {
       const lv = d.level;
@@ -811,7 +820,7 @@ const View = (() => {
     /* 미션·점수 장면은 탭하면 바로 넘김 (개선 방향 ④) */
     $('overlay').addEventListener('pointerdown', e => {
       const p = $('overlay').dataset.panel;
-      if (p === 'intro' || p === 'clear') { e.preventDefault(); G.tap(e.timeStamp); }
+      if (p === 'intro' || p === 'clear' || p === 'ko') { e.preventDefault(); G.tap(e.timeStamp); }
     });
 
     /* PC 스페이스바: 누르고 있기(repeat)는 1번만. 플레이 중에는 버튼이 눌리지 않게 막음 */
@@ -863,7 +872,7 @@ const View = (() => {
   }
 
   return {
-    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderAnger, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue, renderPieces, aimStab,
+    init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderKo, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue, renderPieces, aimStab,
     schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()

@@ -117,6 +117,17 @@ const Game = (() => {
 
   function level() { return LEVELS[S.run.index]; }
 
+  /* ---------- 화 = 상대의 체력 (설계 5-3·9-1) ----------
+   * 레벨 몫 = relief ÷ 전체 relief 합 × 100. 진행이 바뀔 때마다 그 레벨 시작 값에서 다진 비율만큼 깎음 */
+  const RELIEF_TOTAL = LEVELS.reduce((sum, l) => sum + l.relief, 0);
+  function angerShare(lv) { return lv.relief / RELIEF_TOTAL * C.ANGER.start; }
+  function syncAnger() {
+    const lv = level();
+    const left = S.lv.angerFrom - angerShare(lv) * S.lv.taps / lv.taps;
+    S.run.anger = Math.max(0, +left.toFixed(6));      // 몫을 나눠 더한 소수 오차로 0이 0.0000001이 되지 않게
+    View.renderKo(S.run.anger, S.run.target);
+  }
+
   /* 미션 팝업 → 자동으로 플레이 시작 (기획서 3-5).
    * intro=false: 점수 장면에서 다음 도구를 이미 보여 줬으니 바로 시작 (개선 방향 ④) */
   function startLevel(intro = true) {
@@ -125,7 +136,8 @@ const Game = (() => {
              nextBeat: 0, holdUntil: 0, lastBeat: -1, chart: null, notes: [],   // 타이밍 레벨 전용
              holdStart: null,                                              // 길게 누르기 레벨: 누르기 시작한 시각
              alt: null,                                                    // 번갈아 치기 레벨 상태
-             aim: null };                                                  // 조준 레벨 상태(조각 목록)
+             aim: null,                                                    // 조준 레벨 상태(조각 목록)
+             angerFrom: S.run.anger };                                     // 이 레벨을 시작할 때 화(상대 체력)
     const lv = level();
     if (lv.mode === 'timing') {
       const ch = C.RHYTHM.charts[lv.chart];
@@ -243,7 +255,7 @@ const Game = (() => {
 
   /* ---------- 다지기 ---------- */
   function tap(at, side, pos) {
-    if (S.phase === 'mission' || S.phase === 'score') { skipWait(at); return; }
+    if (S.phase === 'mission' || S.phase === 'score' || S.phase === 'ko') { skipWait(at); return; }
     if (S.phase !== 'play') return;
     const lv = level();
     const run = S.run;
@@ -290,6 +302,7 @@ const Game = (() => {
     S.lv.stage = stage;
 
     View.renderTap({ level: lv, taps: S.lv.taps, hits: S.lv.hits, stage, stageChanged, critical, rushUp });
+    syncAnger();
     View.renderCombo(comboView(true, tier > before));
 
     if (S.lv.taps >= lv.taps) clear(true);
@@ -326,6 +339,7 @@ const Game = (() => {
     S.lv.stage = stage;
     const side = sideWord !== undefined ? sideWord : judge === 'miss' || judge === 'good' ? (dt < 0 ? 'early' : 'late') : '';
     View.renderJudge({ level: lv, taps: S.lv.taps, stage, stageChanged, judge, side, hit: S.lv.chart.hit });
+    syncAnger();
     View.renderCombo(comboView(judge === 'perfect' || judge === 'good', tier > before));
   }
 
@@ -410,6 +424,7 @@ const Game = (() => {
     const stageChanged = stage !== S.lv.stage;
     S.lv.stage = stage;
     View.renderProgress({ level: lv, taps: S.lv.taps, stage, stageChanged });
+    syncAnger();
   }
 
   function tapAlt(at, side) {
@@ -517,7 +532,7 @@ const Game = (() => {
     const run = S.run;
     run.levelScores[run.index] = points;
     run.score += points;
-    run.anger = Math.max(0, run.anger - lv.relief * S.lv.taps / lv.taps);  // 다진 만큼 화가 풀림
+    syncAnger();                                                           // 다진 만큼 화가 풀림(칠 때마다 이미 깎였고, 여기서 한 번 더 맞춤)
     if (done) run.cleared += 1;                                            // 완주한 레벨 수 (0~6)
 
     const last = run.index === LEVELS.length - 1;
@@ -525,7 +540,6 @@ const Game = (() => {
     run.score += bonus;
 
     View.renderScore(run.score);
-    View.renderAnger(run.anger);
     // 점수와 다음 도구 안내를 한 장면에 (개선 방향 ④)
     View.overlay('score', { level: lv, index: run.index, points, bonus, done, next: last ? null : LEVELS[run.index + 1], seconds: C.TIMING.scorePopupSeconds });
 
@@ -617,7 +631,16 @@ const Game = (() => {
     };
   }
 
+  /* 판 끝: 상대 체력이 0이면 「K.O.!」, 아니면 「○○% 다짐」 장면 → 결과 (설계 5-3) */
   function finish() {
+    clearTimers();
+    S.phase = 'ko';
+    const run = S.run;
+    View.overlay('ko', { done: run.anger <= 0, percent: reliefPercent(run), target: run.target });
+    wait(C.TIMING.koSeconds, showResult);
+  }
+
+  function showResult() {
     clearTimers();
     View.overlay(null);
     S.phase = 'result';

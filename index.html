@@ -362,6 +362,7 @@
   <section class="screen" id="s-play" aria-label="플레이">
     <div class="burst" aria-hidden="true"></div>
     <button class="icon-btn" id="quitBtn" aria-label="그만하고 홈으로"><svg viewBox="0 0 24 24" fill="none" stroke="#4A3426" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="ko-bar" aria-label="화 남은 정도"><b id="koName">화</b><div class="gauge"><div id="koBar"></div></div><span>K.O.</span></div>
     <div class="play-top">
       <div class="lv-row"><b id="lvName">LV1 자동 믹서기</b><span id="score">0점</span></div>
       <div class="dots" id="lvDots"></div>
@@ -385,7 +386,6 @@
     <div class="stage-name" id="stageName">통마늘</div>
     <div class="hud hud2">
       <div class="meter"><div class="label"><span>진행</span></div><div class="gauge"><div id="progBar"></div></div></div>
-      <div class="meter"><div class="label"><span>화</span></div><div class="gauge"><div id="angerBar"></div></div></div>
     </div>
     <p class="hint">마늘을 터치<span class="pc"> / Space</span></p>
   </section>
@@ -450,6 +450,7 @@
       <form class="pick-own" id="pickOwn"><input id="pickInput" maxlength="8" autocomplete="off"><button class="btn btn-primary sm" type="submit">이걸로</button></form>
       <p class="tiny" id="pickHint">고르면 마늘에 이름표가 붙어요 · PC는 숫자키로도</p>
     </div>
+    <div class="panel ko" id="pKo"><div class="ko-word" id="koWord">K.O.!</div><p class="sub" id="koSub"></p></div>
     <div class="panel count" id="pCount"><div class="num" id="countNum">3</div><p class="sub" id="countNote">준비!</p></div>
     <div class="panel" id="pClear">
       <div class="clear-title" id="clearTitle">LV1 CLEAR!</div>

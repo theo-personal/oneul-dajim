@@ -188,6 +188,20 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @keyframes burstLines { 0% { opacity: calc(.18 + .7 * var(--burst, 1)); transform: scale(1.06); } 100% { opacity: .18; transform: none; } }
 @keyframes burstFlash { 0% { opacity: calc(.55 * var(--burst, 1)); } 100% { opacity: 0; } }
 
+/* K.O. 막대: [상대 이름] ████░░ K.O. — 화 = 상대 체력 (설계 5-3) */
+.ko-bar { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: -6px; }
+.ko-bar b {
+  max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 3px 10px; border: 3px solid var(--outline); border-radius: 8px; background: #fff;
+  font-family: var(--font-hit); font-weight: 400; font-size: 17px; color: var(--outline); transform: rotate(-4deg);
+}
+.ko-bar .gauge { flex: 1; height: 18px; border-radius: 6px; border: 3px solid var(--outline); background: #3B0D0B; box-shadow: none; }
+.ko-bar .gauge > div {
+  border-radius: 0; background: linear-gradient(#FFE14D, #FF9D1C);
+  transition: width .15s ease-out;
+}
+.ko-bar span { font-family: var(--font-hit); font-size: 20px; color: #FFE14D; -webkit-text-stroke: 2px var(--outline); paint-order: stroke fill; }
+
 /* 원색 배경 위 글자: 흰 글자 + 진한 외곽선 */
 #s-play .lv-row b, #s-play .lv-row span, #s-play .stage-name {
   color: #fff; -webkit-text-stroke: 3px var(--outline); paint-order: stroke fill;
@@ -225,7 +239,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .dots .now { background: var(--ink); animation: blink 1s ease-in-out infinite; }
 
 .hud { width: 100%; }
-.hud2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.hud2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .meter .label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; font-size: 13px; color: var(--ink-soft); }
 .meter .label b { font-family: var(--font-title); font-weight: 400; font-size: 17px; color: var(--ink); }
 .meter .label b.hot { color: var(--danger); }
@@ -235,7 +249,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #timeRow.low #timeBar { background: var(--danger); }
 #timeRow.low .gauge { animation: blink .5s ease-in-out infinite; }
 #progBar { background: linear-gradient(90deg, #E9CF8C, var(--gold)); transition: width .08s ease-out; }
-#angerBar { background: linear-gradient(90deg, #F08A3C, var(--danger)); transition: width .4s ease-out; }
 
 .stage {
   position: relative;
@@ -490,6 +503,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #overlay[data-panel="intro"] #pIntro,
 #overlay[data-panel="count"] #pCount,
 #overlay[data-panel="clear"] #pClear,
+#overlay[data-panel="ko"] #pKo,
 #overlay[data-panel="pick"] #pPick { display: flex; }   /* 지금 겹침 화면만 보이게 (FAIL 정리 때 실수로 지웠다가 복구, 2026-11-19) */
 .panel {
   flex-direction: column; align-items: center; gap: 8px;
@@ -526,8 +540,9 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* 마늘에 붙은 이름표 (#angerTag): 다질수록(--crack 0~1) 기울고 찢어지고 흐려짐, 다 다지면 날아감 */
 .anger-tag {
   position: absolute; left: 50%; top: 4%; z-index: 3; pointer-events: none;
-  padding: 6px 16px; border-radius: 10px; background: var(--danger); color: #fff;
-  font-family: var(--font-title); font-size: clamp(18px, 5.5vw, 24px); white-space: nowrap;
+  padding: 2px 9px; border-radius: 7px; background: var(--danger); color: #fff;
+  border: 2px solid var(--outline);
+  font-family: var(--font-title); font-size: clamp(13px, 3.8vw, 16px); white-space: nowrap;
   box-shadow: 0 4px 0 rgba(74,52,38,.2);
   transform: translateX(-50%) rotate(calc(var(--crack, 0) * -16deg)) scale(calc(1 - var(--crack, 0) * .15));
   opacity: calc(1 - var(--crack, 0) * .55);
@@ -755,3 +770,17 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* 판 끝 K.O.! / ○○% 다짐 (설계 5-3) — 카드 없이 화면 가득 큰 글씨 */
+.panel.ko { background: none; box-shadow: none; padding: 0; }
+.ko-word {
+  font-family: var(--font-hit); white-space: nowrap;
+  font-size: clamp(64px, 26vw, 140px); line-height: 1;
+  color: #FFE14D; -webkit-text-stroke: 8px var(--outline); paint-order: stroke fill;
+  text-shadow: 7px 7px 0 var(--outline);
+  transform: rotate(-8deg);
+  animation: koIn .45s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+#pKo[data-done="false"] .ko-word { font-size: clamp(44px, 16vw, 84px); color: #fff; }
+#pKo .sub { margin-top: 14px; font-family: var(--font-title); font-size: 20px; color: #fff; text-shadow: 0 2px 0 var(--outline), 0 0 6px rgba(28,20,16,.7); }
+@keyframes koIn { from { opacity: 0; transform: scale(3) rotate(-20deg); } to { opacity: 1; transform: rotate(-8deg); } }

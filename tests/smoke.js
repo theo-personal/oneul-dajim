@@ -22,7 +22,7 @@ try {
   await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
 
   await page.evaluate(o => {
-    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0 };
+    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null };
     addEventListener('error', e => T.errors.push(String(e.message)));
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
@@ -41,12 +41,15 @@ try {
           const id = { intro: 'pIntro', clear: 'pClear' }[panel];
           if (id && getComputedStyle(document.getElementById(id)).display !== 'none') T.popupsShown++;
         }
+        if (panel === 'ko' && T.ko === null) { const k = document.getElementById('pKo'); T.ko = !!k && getComputedStyle(k).display !== 'none' ? k.dataset.done === 'true' : 'hidden'; }
+        const kb = document.getElementById('koBar');
+        if (kb && ph === 'play') { const v = kb.style.getPropertyValue('--p'); if (T.koLast !== null && v !== T.koLast) T.koMoves++; T.koLast = v; }
         T.bigWords += document.querySelectorAll('.big-word').length > lastBigWordCount ? 1 : 0;
         lastBigWordCount = document.querySelectorAll('.big-word').length;
         if (ph === 'pick') G.pickTarget('상사');
         else if (ph === 'mission' || ph === 'score') { if (now - lastTap > 700) { lastTap = now; G.tap(now); } }
         else if (ph === 'result' || ph === 'end') {
-          T.cleared = S.run.cleared; T.angerEnd = S.run.anger; T.motionAttr = document.getElementById('app').dataset.motion || null;
+          T.cleared = S.run.cleared; T.angerEnd = S.run.anger; T.resultRelief = S.record ? S.record.relief : null; T.motionAttr = document.getElementById('app').dataset.motion || null;
           T.done = true; return;
         } else if (ph === 'play') {
           const L = S.lv, lv = CONFIG.LEVELS[S.run.index];
@@ -84,7 +87,7 @@ try {
     const T = window.__T;
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     return { cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
-             failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames };
+             failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
   fails.push('실행 오류: ' + e.message);
@@ -103,6 +106,11 @@ if (result) {
     if (bgs.some(b => !b) || new Set(bgs).size !== bgs.length) fails.push('레벨별 배경색이 비었거나 겹침 ' + JSON.stringify(bgs));
     if (result.bigWords < 1) fails.push('큰 의성어가 한 번도 안 보임');
   }
+  // 작업 2: K.O. 막대 — 칠 때마다 깎이고, 다 다지면 정확히 0 + K.O.!, 덜 다지면 K.O. 없음
+  if (result.koMoves < 6) fails.push('플레이 중 K.O. 막대 움직임 ' + result.koMoves + '회');
+  if (full && (result.angerEnd !== 0 || result.ko !== true)) fails.push('완주했는데 화 ' + result.angerEnd + ' · K.O. ' + result.ko);
+  if (OPTS.lazy && !OPTS.lv && (result.ko !== false || !(result.angerEnd > 0))) fails.push('덜 다졌는데 K.O. ' + result.ko + ' · 화 ' + result.angerEnd);
+  if (result.resultRelief !== Math.min(100, Math.round(100 - result.angerEnd))) fails.push('결과 % ' + result.resultRelief + ' ≠ 100−화 ' + result.angerEnd);
   if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
 console.log(JSON.stringify(result));
