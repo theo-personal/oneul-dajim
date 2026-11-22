@@ -226,6 +226,37 @@ const View = (() => {
     el.classList.add(cls);
   }
 
+  /* ---------- 만화 액션 연출 (그림·효과음 개편 1단계) ---------- */
+  let curLv = null;        // 지금 레벨(LEVELS 항목) — 의성어·배경색
+  let wordCount = 0;       // 연타·번갈아 레벨에서 큰 의성어 간격 세기
+  let doneBurst = false;   // 레벨 완주 섬광은 한 번만
+  function motionScale() { return $('app').dataset.motion === 'reduced' ? C.MOTION.reducedScale : 1; }
+  /* 집중선이 진해지고 흰 섬광 한 번. strength 0~1 (CONFIG.LOOK.burst) */
+  function burst(strength) {
+    const p = $('s-play');
+    p.style.setProperty('--burst', strength * motionScale());
+    restartClass(p, 'bursting');
+  }
+  /* 화면 가운데 크게 터지는 의성어 */
+  function bigWord(text, strength) {
+    if (!text) return;
+    const w = document.createElement('span');
+    w.className = 'big-word';
+    w.textContent = text;
+    w.style.setProperty('--s', strength);
+    w.style.setProperty('--rx', Math.random());
+    $('fx').appendChild(w);
+  }
+  /* 여러 번 칠 때 wordEvery번마다 한 번만 큰 의성어 */
+  function everyWord(strength) {
+    if (wordCount++ % C.LOOK.wordEvery === 0) bigWord(curLv && curLv.word, strength);
+  }
+  function levelDone(d) {
+    if (doneBurst || d.taps < d.level.taps) return;
+    doneBurst = true;
+    burst(C.LOOK.burst.done);
+  }
+
   /* 진행 막대 + 이름표가 찢어지는 정도(--crack 0~1) */
   function setProg(ratio) {
     setBar($('progBar'), ratio);
@@ -285,6 +316,9 @@ const View = (() => {
     renderDots(d.index);
     const stage = $('stage');
     stage.classList.remove('hit', 'done');
+    curLv = lv; wordCount = 0; doneBurst = false;
+    $('s-play').style.setProperty('--bg1', lv.bg[0]);
+    $('s-play').style.setProperty('--bg2', lv.bg[1]);
     toolLayers(stage, lv);
     stage.dataset.mode = lv.mode || '';
     stage.classList.remove('holding');
@@ -358,14 +392,11 @@ const View = (() => {
     if (d.taps >= lv.taps) stage.classList.add('done');
 
     const fx = $('fx');
-    const words = lv.sound.split(' ');
-    const pop = document.createElement('span');
-    pop.className = 'pop';
-    pop.textContent = words[(d.hits - 1) % words.length];   // 진행량이 소수일 수 있어 친 횟수로 고름
-    pop.style.setProperty('--rx', Math.random());
-    pop.style.setProperty('--ry', Math.random());
-    fx.appendChild(pop);
-    if (d.rushUp) {                                 // 연타 레벨: 러시 구간에 들어선 순간
+    burst(C.LOOK.burst.mash);
+    everyWord(C.LOOK.burst.mash);
+    levelDone(d);
+    if (d.rushUp) {
+      burst(C.LOOK.burst.rush);                                 // 연타 레벨: 러시 구간에 들어선 순간
       const rush = document.createElement('span');
       rush.className = 'pop judge perfect';
       rush.textContent = C.RHYTHM.words.rush;
@@ -426,9 +457,12 @@ const View = (() => {
     setProg(d.taps / d.level.taps);
     if (d.stageChanged) renderGarlic(d.stage, true);
     if (d.taps >= d.level.taps) $('stage').classList.add('done');
+    levelDone(d);
   }
   function altTap(side, hit) {
     const stage = $('stage');
+    burst(C.LOOK.burst.alt);
+    everyWord(C.LOOK.burst.alt);
     stage.dataset.next = side === 'L' ? 'R' : 'L';     // 다음에 칠 쪽을 밝힘
     restartClass(stage, 'hit');
     Sound.hit(hit, C.RHYTHM.volume.ratchet, C.RHYTHM.pitchJitter);
@@ -469,6 +503,8 @@ const View = (() => {
     pop.textContent = C.RHYTHM.words[hit ? 'stab' : 'aimMiss'];
     $('fx').appendChild(pop);
     if (hit) {
+      burst(C.LOOK.burst.stab);
+      bigWord(curLv && curLv.word, C.LOOK.burst.stab);
       for (let i = 0; i < C.RHYTHM.crumbs.good; i++) {
         const c = document.createElement('i');
         c.className = 'crumb';
@@ -504,6 +540,11 @@ const View = (() => {
     if (d.taps >= lv.taps) stage.classList.add('done');
     stage.dataset.judge = d.judge;
     restartClass(stage, 'hit');
+    if (d.judge === 'perfect' || d.judge === 'good') {
+      burst(C.LOOK.burst[d.judge]);
+      bigWord(lv.word, C.LOOK.burst[d.judge]);
+    }
+    levelDone(d);
     if (d.judge === 'perfect') restartClass($('s-play'), 'shake-crit');
     else if (d.judge === 'good') restartClass($('s-play'), 'shake-soft');
 
@@ -737,6 +778,25 @@ const View = (() => {
       $('soundBtn').setAttribute('aria-pressed', String(now));
     });
     $('app').dataset.sound = Sound.on ? 'on' : 'off';
+
+    // 흔들림 끄기 (설계 5-8·9-3) — 이 기기에 저장
+    const setMotion = on => {
+      $('app').dataset.motion = on ? 'full' : 'reduced';
+      $('motionBtn').setAttribute('aria-pressed', String(on));
+      $('motionBtn').setAttribute('aria-label', on ? '흔들림 끄기' : '흔들림 켜기');
+    };
+    setMotion(Store.get(C.MOTION.storageKey, true));
+    on('motionBtn', () => {
+      const now = $('app').dataset.motion === 'reduced';
+      Store.set(C.MOTION.storageKey, now);
+      setMotion(now);
+      toast(now ? '흔들림을 켰어요' : '흔들림을 껐어요');
+    });
+    const root = document.documentElement.style;   // 연출 길이·색은 config.js 값으로
+    root.setProperty('--outline', C.LOOK.outline);
+    root.setProperty('--burst-ms', C.LOOK.burstMs + 'ms');
+    root.setProperty('--word-ms', C.LOOK.wordMs + 'ms');
+    root.setProperty('--word-tilt', C.LOOK.wordTilt + 'deg');
 
     /* 마늘 터치: pointerdown이 가장 빠름. 확대·스크롤 막기 */
     $('stage').addEventListener('pointerdown', e => {

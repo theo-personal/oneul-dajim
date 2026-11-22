@@ -26,6 +26,8 @@
   --night-2: #5B4568;
   --radius: 20px;
   --font-title: 'Jua', system-ui, sans-serif;
+  --font-hit: 'Black Han Sans', 'Jua', system-ui, sans-serif;   /* 큰 의성어·만화 글씨 */
+  --outline: #1C1410;            /* config.js LOOK.outline 값으로 덮어씀 */
   --font-body: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -97,6 +99,11 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #app[data-sound="off"] #soundBtn .on { display: none; }
 #app[data-sound="off"] #soundBtn .off { display: block; }
 #quitBtn { left: 16px; }
+/* 흔들림 끄기: 홈 화면에서만, 소리 버튼 옆 */
+#motionBtn { right: 68px; display: none; }
+#app[data-screen="home"] #motionBtn { display: block; }
+#app[data-motion="reduced"] #motionBtn .slash { display: block; }
+#motionBtn .slash { display: none; }
 
 /* ---------- 버튼 ---------- */
 .btn {
@@ -156,7 +163,58 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .links { display: flex; flex-direction: column; align-items: center; gap: 0; margin-top: 4px; }
 
 /* ---------- ③ 플레이 ---------- */
-#s-play { padding-top: calc(var(--safe-top) + 68px); gap: 12px; }
+#s-play {
+  padding-top: calc(var(--safe-top) + 68px); gap: 12px;
+  isolation: isolate;               /* .burst를 배경과 내용 사이에 두려고 */
+  background: radial-gradient(circle at 50% 52%, var(--bg1, var(--bg)) 0%, var(--bg2, var(--bg)) 100%);
+  transition: background .3s;
+}
+/* 집중선: 평소엔 옅게, 타격 순간(.bursting) 진해지고 흰 섬광 (config.js LOOK) */
+#s-play .burst {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+}
+#s-play .burst::before {
+  content: ''; position: absolute; inset: -40%;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.6) 0 2.2deg, transparent 2.2deg 9deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 18%, #000 42%);
+          mask: radial-gradient(circle at 50% 50%, transparent 0 18%, #000 42%);
+  opacity: .18;
+}
+#s-play .burst::after {
+  content: ''; position: absolute; inset: 0; background: #fff; opacity: 0;
+}
+#s-play.bursting .burst::before { animation: burstLines var(--burst-ms, 260ms) ease-out; }
+#s-play.bursting .burst::after { animation: burstFlash var(--burst-ms, 260ms) ease-out; }
+@keyframes burstLines { 0% { opacity: calc(.18 + .7 * var(--burst, 1)); transform: scale(1.06); } 100% { opacity: .18; transform: none; } }
+@keyframes burstFlash { 0% { opacity: calc(.55 * var(--burst, 1)); } 100% { opacity: 0; } }
+
+/* 원색 배경 위 글자: 흰 글자 + 진한 외곽선 */
+#s-play .lv-row b, #s-play .lv-row span, #s-play .stage-name {
+  color: #fff; -webkit-text-stroke: 3px var(--outline); paint-order: stroke fill;
+}
+#s-play .meter .label, #s-play .hint { color: #fff; text-shadow: 0 1px 0 var(--outline), 0 0 4px rgba(28,20,16,.6); }
+#s-play .gauge { background: rgba(28,20,16,.35); box-shadow: inset 0 0 0 2px var(--outline); }
+#s-play .dots span { background: rgba(255,255,255,.45); }
+#s-play .dots .now { background: #fff; }
+
+/* 큰 의성어: 노랑 채움 + 굵은 외곽선 + 단색 그림자, 기울임 */
+.fx .big-word {
+  position: absolute; left: 50%; top: 30%; z-index: 3;
+  font-family: var(--font-hit); white-space: nowrap; pointer-events: none;
+  font-size: calc(clamp(56px, 20vw, 104px) * (.7 + .4 * var(--s, 1)));
+  color: #FFE14D; -webkit-text-stroke: 6px var(--outline); paint-order: stroke fill;
+  text-shadow: 5px 5px 0 var(--outline);
+  animation: bigWord var(--word-ms, 560ms) ease-out forwards;
+}
+@keyframes bigWord {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(calc(var(--word-tilt, -8deg) + (var(--rx) - .5) * 12deg)); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(calc(var(--word-tilt, -8deg) + (var(--rx) - .5) * 12deg)); }
+  75% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(calc(var(--word-tilt, -8deg) + (var(--rx) - .5) * 12deg)); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(1) rotate(calc(var(--word-tilt, -8deg) + (var(--rx) - .5) * 12deg)); }
+}
+
+/* 흔들림 끄기(홈 버튼) — 흔들림은 멈추고 섬광·집중선은 view.js가 약하게(MOTION.reducedScale) */
+#app[data-motion="reduced"] #s-play[class*="shake-"] { animation: none; }
 .play-top { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .lv-row { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-title); }
 .lv-row b { font-weight: 400; font-size: 22px; }

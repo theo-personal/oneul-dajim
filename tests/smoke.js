@@ -10,6 +10,8 @@ try {
   // 고친 파일을 매번 새로 받도록 브라우저 저장(캐시)을 끈다 — 안 끄면 옛 CSS로 시험해 거짓 통과
   await page.cdp('Network.enable');
   await page.cdp('Network.setCacheDisabled', { cacheDisabled: true });
+  // 중간급 폰 흉내: CPU를 cpu배 느리게 (설계 9-4)
+  if (OPTS.cpu > 1) await page.cdp('Emulation.setCPUThrottlingRate', { rate: OPTS.cpu });
   await page.goto(OPTS.url, { timeout: 20000 });
   // 판 수 제한·소리·흔들림 설정을 먼저 저장하고 다시 불러온다
   await page.evaluate(o => {
@@ -20,7 +22,7 @@ try {
   await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
 
   await page.evaluate(o => {
-    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null };
+    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0 };
     addEventListener('error', e => T.errors.push(String(e.message)));
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
@@ -28,6 +30,8 @@ try {
     G.start();
     function frame() {
       const now = performance.now();
+      if (S.phase === 'play') { T.frames++; if (T.lastFrame && now - T.lastFrame > 50) T.slowFrames++; }
+      T.lastFrame = now;
       try {
         const ph = S.phase;
         // 팝업이 실제로 보이는 순간을 셈(미션·점수)
@@ -80,7 +84,7 @@ try {
     const T = window.__T;
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     return { cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
-             failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel };
+             failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames };
   });
 } catch (e) {
   fails.push('실행 오류: ' + e.message);
@@ -93,6 +97,13 @@ if (result) {
   if (full && result.cleared !== 6) fails.push('완주 ' + result.cleared + '/6');
   if (result.pageErrors !== 0) fails.push('페이지 오류 ' + result.pageErrors);
   if (full && result.popupsShown < 6) fails.push('팝업 표시 ' + result.popupsShown + '회(6회 이상이어야 함)');
+  // 작업 1: 레벨마다 다른 배경색, 큰 의성어, 흔들림 끄기
+  if (full) {
+    const bgs = result.levels.map(l => l.bg1);
+    if (bgs.some(b => !b) || new Set(bgs).size !== bgs.length) fails.push('레벨별 배경색이 비었거나 겹침 ' + JSON.stringify(bgs));
+    if (result.bigWords < 1) fails.push('큰 의성어가 한 번도 안 보임');
+  }
+  if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
 console.log(JSON.stringify(result));
 if (fails.length) { console.log('FAIL ' + fails.join(' / ')); process.exitCode = 1; }

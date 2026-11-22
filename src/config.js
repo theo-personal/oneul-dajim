@@ -27,12 +27,12 @@ const CONFIG = {
    * mission: 미션 팝업 문구, image: src/assets/images/ 안의 파일 이름(확장자 제외)
    * 필요 속도 = taps ÷ timeLimit → LV1 초당 1.2회 ~ LV6 초당 4.6회 */
   LEVELS: [
-    { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '꾹 눌렀다가 초록에서 떼기!',        taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer', mode: 'hold', chart: 'mixer' },
-    { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '왼쪽·오른쪽 번갈아 일정하게 돌려!', taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer', mode: 'alt', chart: 'crank' },
-    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar' },
-    { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife' },
-    { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong', mode: 'mash', chart: 'fist' },
-    { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '굴러다니는 조각을 콕! (PC는 마우스)', taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork', mode: 'aim', chart: 'fork' }
+    { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '꾹 눌렀다가 초록에서 떼기!',        taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer', mode: 'hold', chart: 'mixer', bg: ['#D8F75C', '#2E9E3A'], word: '위이잉!' },
+    { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '왼쪽·오른쪽 번갈아 일정하게 돌려!', taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer', mode: 'alt', chart: 'crank', bg: ['#8FE6FF', '#138C9A'], word: '드르륵!' },
+    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar', bg: ['#FFB547', '#C9241F'], word: '쿵!!' },
+    { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife', bg: ['#FFEA5C', '#F07A12'], word: '탁탁탁!' },
+    { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong', mode: 'mash', chart: 'fist', bg: ['#FF4D6D', '#7E1675'], word: '퍽!!' },
+    { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '굴러다니는 조각을 콕! (PC는 마우스)', taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork', mode: 'aim', chart: 'fork', bg: ['#B47CFF', '#23206B'], word: '콕!' }
   ],
 
   /* ---------- 타이밍 레벨 (개선 방향 7장 — 리듬게임식 판정) ----------
@@ -185,6 +185,26 @@ const CONFIG = {
     countStepSeconds: 0.5,       // 3, 2, 1 숫자 하나당 시간
     lowTimeRatio: 0.3,           // 남은 시간이 이 비율 아래면 시간 바를 빨갛게
     toastSeconds: 2.2            // 아래쪽 안내 문구 표시 시간
+  },
+
+  /* ---------- 만화 액션 그림체 (그림·효과음 개편 설계 5-1·5-2, 2026-11-19) ----------
+   * 레벨마다 LEVELS의 bg(배경 방사형 그라데이션 안쪽→바깥 색)와 word(크게 터지는 의성어).
+   * 타격 순간 집중선이 진해지고 흰 섬광(burst). 세기 0~1은 view.js가 판정별로 정함. */
+  LOOK: {
+    outline: '#1C1410',          // 외곽선·글자 테두리 색
+    burstMs: 260,                // 집중선·섬광 한 번의 길이
+    wordMs: 560,                 // 큰 의성어가 떠 있는 시간
+    wordTilt: -8,                // 큰 의성어 기울기(도)
+    wordEvery: 3,                // 연타·번갈아 레벨은 이만큼 칠 때마다 한 번 큰 의성어(매번이면 화면이 덮임)
+    burst: { perfect: 1, good: 0.55, mash: 0.35, alt: 0.3, stab: 0.6, done: 1, rush: 1 }
+  },
+
+  /* ---------- 흔들림 끄기 (설계 5-8·9-3) ----------
+   * 홈 화면 버튼으로 끄면(이 기기에 저장) 흔들림은 멈추고 섬광·집중선은 reducedScale배로 약하게.
+   * 기기 설정 「동작 줄이기」(prefers-reduced-motion)를 켠 사람도 같은 효과(style.css) */
+  MOTION: {
+    storageKey: 'motion',
+    reducedScale: 0.25
   },
 
   /* ---------- 타격 연출 ---------- */

@@ -7,7 +7,7 @@
 <title>오늘도 다짐</title>
 <!-- 제목 폰트(Jua). 인터넷이 없으면 기본 폰트로 보입니다. -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Black+Han+Sans&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
@@ -333,6 +333,10 @@
     <svg class="off" viewBox="0 0 24 24" fill="none" stroke="#4A3426" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#4A3426"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
   </button>
 
+  <button class="icon-btn" id="motionBtn" aria-label="흔들림 끄기" aria-pressed="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#4A3426" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l3-4 3 8 3-8 3 8 3-8 3 4"/><path class="slash" d="M4 20L20 4"/></svg>
+  </button>
+
   <!-- ① 홈 -->
   <section class="screen" id="s-home" aria-label="홈">
     <div class="beam"></div>
@@ -356,6 +360,7 @@
 
   <!-- ②~⑤ 플레이 (인트로·3·2·1·클리어·FAIL은 위에 겹쳐 뜸) -->
   <section class="screen" id="s-play" aria-label="플레이">
+    <div class="burst" aria-hidden="true"></div>
     <button class="icon-btn" id="quitBtn" aria-label="그만하고 홈으로"><svg viewBox="0 0 24 24" fill="none" stroke="#4A3426" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="play-top">
       <div class="lv-row"><b id="lvName">LV1 자동 믹서기</b><span id="score">0점</span></div>
