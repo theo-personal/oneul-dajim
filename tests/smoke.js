@@ -1,0 +1,99 @@
+/* 한 판 자동 시험 — ego-browser로 실행 (게임은 이 파일을 불러오지 않음)
+ * 직접 실행하지 말고 tests/smoke.sh로 실행한다. smoke.sh가 맨 앞에 `const OPTS = {...};`를 붙인다.
+ * OPTS: { url, lv, motion: 'on'|'off', sound: 'on'|'off', lazy: bool }
+ * 끝에 결과 JSON 한 줄을 찍고, 조건을 못 지키면 FAIL 줄을 찍고 실패 코드로 끝난다. */
+
+const task = await taskSpace('oneul-dajim smoke', { profileId: 'Default' });
+const page = (await task.pages())[0] ?? (await task.newPage());
+let result, fails = [];
+try {
+  // 고친 파일을 매번 새로 받도록 브라우저 저장(캐시)을 끈다 — 안 끄면 옛 CSS로 시험해 거짓 통과
+  await page.cdp('Network.enable');
+  await page.cdp('Network.setCacheDisabled', { cacheDisabled: true });
+  await page.goto(OPTS.url, { timeout: 20000 });
+  // 판 수 제한·소리·흔들림 설정을 먼저 저장하고 다시 불러온다
+  await page.evaluate(o => {
+    localStorage.setItem('dazim:sound', JSON.stringify(o.sound !== 'off'));
+    localStorage.setItem('dazim:motion', JSON.stringify(o.motion !== 'off'));
+  }, OPTS);
+  await page.goto(OPTS.url + (OPTS.lv ? '?lv=' + OPTS.lv : ''), { timeout: 20000 });
+  await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
+
+  await page.evaluate(o => {
+    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null };
+    addEventListener('error', e => T.errors.push(String(e.message)));
+    addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
+    const G = Game, S = Game.state;
+    let lastTap = 0, side = 'L', lvIndex = -1, lastNote = -1, lastBigWordCount = 0;
+    G.start();
+    function frame() {
+      const now = performance.now();
+      try {
+        const ph = S.phase;
+        // 팝업이 실제로 보이는 순간을 셈(미션·점수)
+        const panel = document.getElementById('overlay').dataset.panel || '';
+        if (panel !== T.panelSeen) {
+          T.panelSeen = panel;
+          const id = { intro: 'pIntro', clear: 'pClear' }[panel];
+          if (id && getComputedStyle(document.getElementById(id)).display !== 'none') T.popupsShown++;
+        }
+        T.bigWords += document.querySelectorAll('.big-word').length > lastBigWordCount ? 1 : 0;
+        lastBigWordCount = document.querySelectorAll('.big-word').length;
+        if (ph === 'pick') G.pickTarget('상사');
+        else if (ph === 'mission' || ph === 'score') { if (now - lastTap > 700) { lastTap = now; G.tap(now); } }
+        else if (ph === 'result' || ph === 'end') {
+          T.cleared = S.run.cleared; T.angerEnd = S.run.anger; T.motionAttr = document.getElementById('app').dataset.motion || null;
+          T.done = true; return;
+        } else if (ph === 'play') {
+          const L = S.lv, lv = CONFIG.LEVELS[S.run.index];
+          if (S.run.index !== lvIndex) {
+            lvIndex = S.run.index; lastNote = -1;
+            const cs = getComputedStyle(document.getElementById('s-play'));
+            T.levels.push({ key: lv.key, bg1: cs.getPropertyValue('--bg1').trim() });
+          }
+          const lazy = o.lazy && S.run.index === CONFIG.LEVELS.length - 1 && L.taps >= lv.taps / 2;
+          if (lazy) T.lazyLevel = lv.key;
+          if (!lazy) {
+            const t = L.elapsedBefore + (now - L.startedAt) / 1000;
+            if (lv.mode === 'timing') {
+              const k = L.nextBeat, n = L.notes[k];
+              if (n !== undefined && k !== lastNote && Math.abs(t - n) < 0.012) { lastNote = k; G.tap(now); }
+            } else if (lv.mode === 'hold') {
+              if (L.holdStart === null) { if (now - lastTap > 120) { lastTap = now; G.tap(now); } }
+              else if ((now - L.holdStart) / 1000 / L.chart.fillSeconds >= 0.75) G.release(now);
+            } else if (lv.mode === 'alt') {
+              if (now - lastTap > 200) { lastTap = now; side = side === 'L' ? 'R' : 'L'; G.tap(now, side); }
+            } else if (lv.mode === 'aim') {
+              const p = L.aim.pieces[0];
+              if (p && now - lastTap > 150) { lastTap = now; G.tap(now, null, { x: p.x, y: p.y, touch: false }); }
+            } else if (now - lastTap > 1000 / (CONFIG.ANTI_MACRO.maxTapsPerSecond - 3)) { lastTap = now; G.tap(now); }
+          }
+        }
+      } catch (e) { T.errors.push('bot: ' + e.message); }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }, OPTS);
+
+  await page.waitForFunction(() => window.__T && window.__T.done, undefined, { timeout: 150000 });
+  result = await page.evaluate(() => {
+    const T = window.__T;
+    const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
+    return { cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+             failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel };
+  });
+} catch (e) {
+  fails.push('실행 오류: ' + e.message);
+}
+await task.finish({ keep: [] });
+
+/* ---------- 조건 (작업이 진행되며 늘어남) ---------- */
+if (result) {
+  const full = !OPTS.lv && !OPTS.lazy;
+  if (full && result.cleared !== 6) fails.push('완주 ' + result.cleared + '/6');
+  if (result.pageErrors !== 0) fails.push('페이지 오류 ' + result.pageErrors);
+  if (full && result.popupsShown < 6) fails.push('팝업 표시 ' + result.popupsShown + '회(6회 이상이어야 함)');
+}
+console.log(JSON.stringify(result));
+if (fails.length) { console.log('FAIL ' + fails.join(' / ')); process.exitCode = 1; }
+else console.log('PASS');
