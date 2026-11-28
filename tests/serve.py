@@ -10,5 +10,12 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128
 
 
+class NoCache(SimpleHTTPRequestHandler):
+    """브라우저가 파일을 저장해 두지 않게 — 고친 game.js 대신 옛 판이 실행되던 문제(2026-11-28)"""
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-Server(('127.0.0.1', port), partial(SimpleHTTPRequestHandler, directory='.')).serve_forever()
+Server(('127.0.0.1', port), partial(NoCache, directory='.')).serve_forever()
