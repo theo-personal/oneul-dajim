@@ -46,10 +46,10 @@ try {
         if (S.phase === 'play' && w > ctx.currentTime + 0.05) {
           const key = CONFIG.LEVELS[S.run.index].key;
           T.sched[key] = (T.sched[key] || 0) + 1;
-          if (T.afterResume && CONFIG.LEVELS[S.run.index].mode === 'timing') {     // 일시정지 뒤 다시 예약된 소리가 반 박자 격자 위에 있는가
+          if (T.afterResume && CONFIG.LEVELS[S.run.index].mode === 'timing') {     // 일시정지 뒤 다시 예약된 소리가 음악 칸 격자 위에 있는가
             const lat = ctx.outputLatency || ctx.baseLatency || 0;
             const gt = S.lv.elapsedBefore + (performance.now() - S.lv.startedAt) / 1000 + (w - ctx.currentTime) + lat;
-            const half = S.lv.chart.beat / 2, r = ((gt % half) + half) % half, err = Math.min(r, half - r);
+            const half = S.lv.chart.beat / CONFIG.MUSIC.div, r = ((gt % half) + half) % half, err = Math.min(r, half - r);   // 음악 한 칸(16분음표) 격자
             T.gridAfter++; if (err > 0.005) T.offGrid++; T.maxErr = Math.max(T.maxErr, err);
           }
         }

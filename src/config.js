@@ -81,8 +81,12 @@ const CONFIG = {
       ko:    { type: 'tone',  wave: 'sawtooth', from: 260, to: 48, seconds: 1.1, noise: 0.6, freq: 320 },  // K.O. 「콰아앙」
       // 레벨 음악용 (MUSIC)
       snare: { type: 'noise', filter: 'bandpass', freq: 1900, q: 0.8, seconds: 0.12 },
-      bass:  { type: 'note',  wave: 'triangle', seconds: 0.22 },                         // 음 높이는 MUSIC이 정함
-      lead:  { type: 'note',  wave: 'square', seconds: 0.11 }
+      bass:  { type: 'note',  wave: 'sawtooth', lowpass: 420, seconds: 0.11 },          // 16분음표 「두두두두」. 음 높이는 MUSIC이 정함
+      lead:  { type: 'note',  wave: 'square', lowpass: 2600, seconds: 0.13 },
+      pad:   { type: 'note',  wave: 'sawtooth', lowpass: 700, attack: 0.3, fifth: true, seconds: 2 },  // 마디 내내 깔리는 바탕음(길이는 한 마디로 덮어씀)
+      alarm: { type: 'tone',  wave: 'square', from: 880, to: 1320, seconds: 0.16 },     // 막판 경보 「삐용」
+      crash: { type: 'noise', filter: 'highpass', freq: 4000, seconds: 0.9 },           // 막판 진입 「촤아」
+      riser: { type: 'noise', filter: 'bandpass', q: 2, sweep: [300, 5000], attack: 0.9, seconds: 1.8 }  // 안내 화면 동안 차오르는 「쉬이익」
     },
     volume: {                    // 소리 크기
       kick: 0.22, accent: 0.34, click: 0.18, hat: 0.07, ratchet: 0.25,
@@ -114,19 +118,38 @@ const CONFIG = {
     ko:      [['ko', 0.42], ['boom', 0.6]]
   },
 
-  /* ---------- 레벨별 짧은 반복 음악 (설계 5-7, 작업 6) ----------
-   * 한 칸 = 반 박자(8분음표). drum: k 킥 / s 스네어 / h 하이햇 / . 쉼. bass·lead: 기준음(root Hz)에서 반음 수, null = 쉼(lead는 한 옥타브 위).
+  /* ---------- 레벨별 배경 음악 (작업 6 → 2026-11-28 긴박감 개편) ----------
+   * 한 칸 = 박자의 1/div (div 4 = 16분음표), 16칸 = 한 마디. drum: k 킥 / s 스네어 / h 하이햇 / . 쉼.
+   * bass·lead: 기준음(root Hz)에서 반음 수, null = 쉼(lead는 한 옥타브 위). prog: 마디마다 전체를 옮기는 반음 수(단조 진행).
+   * 마디 첫 칸에 바탕음(pad, 근음+5도)이 한 마디 내내 깔림 → 음 사이가 비지 않음.
+   * tension: 제한시간 대비 이 비율을 넘으면 하이햇이 16분으로 촘촘해지고(첫 칸에 「촤아」), alarmAt부터 박마다 경보음.
+   * bridge: 미션·점수 안내 화면 동안 다음 레벨 근음으로 8분음표 베이스 + 차오르는 「쉬이익」 → 음악이 끊기지 않음.
    * 3·4레벨(리듬)은 bpm 대신 악보 beat를 쓰고 카운트(딸깍) 뒤부터 시작 → 판정 박자와 같은 오디오 시계.
-   * 레벨이 오를수록 빠르고 높게(고조). 밝은 장조 5음(0 2 4 7 9 12). */
+   * 전부 단조(0 3 5 7 10), 뒤 레벨일수록 빠르고 거칠게. */
   MUSIC: {
-    volume: { kick: 0.22, snare: 0.12, hat: 0.05, bass: 0.13, lead: 0.05 },
+    volume: { kick: 0.3, snare: 0.17, hat: 0.07, bass: 0.13, lead: 0.06, pad: 0.05, alarm: 0.045, crash: 0.1, riser: 0.16 },
+    div: 4,
+    tension: { hatsAt: 0.6, alarmAt: 0.85 },
+    bridge: { div: 2 },          // 안내 화면 베이스는 8분음표
     levels: {
-      'auto-mixer': { bpm: 112, root: 98,  drum: 'k.h.s.h.', bass: [0, null, 0, null, 7, null, 5, null], lead: [12, null, 14, null, 16, null, 14, null, 12, null, 9, null, 7, null, null, null] },
-      'hand-mixer': { bpm: 120, root: 110, drum: 'khshkhsh', bass: [0, null, 7, null, 0, null, 7, 9],    lead: [7, 9, 12, null, 9, null, 7, null, 4, 7, 9, null, 7, null, null, null] },
-      'mortar':     { root: 87,  drum: 'k.h.s.h.', bass: [0, null, null, null, 7, null, null, null], lead: [12, null, null, null, 9, null, null, null, 7, null, 9, null, 12, null, null, null] },
-      'knife':      { root: 110, drum: 'khshkhsh', bass: [0, null, 0, 12, 7, null, 7, 12],          lead: [12, null, 16, null, 19, null, 16, null, 14, null, 12, null, 9, null, 12, null] },
-      'fist':       { bpm: 150, root: 123, drum: 'khskkhsh', bass: [0, 0, 12, 0, 7, 7, 12, 7],           lead: [16, 19, 16, 12, 14, 16, 19, 21, 19, 16, 14, 12, 16, null, 19, null] },
-      'fork':       { bpm: 136, root: 131, drum: 'k.hsk.hs', bass: [0, null, 4, null, 7, null, 9, null], lead: [19, null, 16, null, 21, null, 19, 16, 14, null, 12, null, 16, 19, 24, null] }
+      'auto-mixer': { bpm: 128, root: 110, prog: [0, 8, 10, 7], drum: 'k.h.s.h.k.h.s.hh',
+                      bass: [0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 12, 0],
+                      lead: [12, null, null, 15, null, null, 12, null, 10, null, null, 7, null, null, null, null] },
+      'hand-mixer': { bpm: 136, root: 98,  prog: [0, 8, 10, 7], drum: 'k.h.s.hkk.h.s.h.',
+                      bass: [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 10, 12],
+                      lead: [7, null, 10, null, 12, null, 10, 7, null, null, 5, null, 7, null, null, null] },
+      'mortar':     { root: 82,  prog: [0, 5, 8, 7], drum: 'k...h...s...h..h',
+                      bass: [0, null, 0, 0, null, null, 0, null, 0, null, 0, 0, null, null, 3, null],
+                      lead: [12, null, null, null, 11, null, null, null, 12, null, null, null, 15, null, 14, null] },
+      'knife':      { root: 110, prog: [0, 8, 10, 7], drum: 'k.hhs.hhk.hhs.hh',
+                      bass: [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 12, 0, 12],
+                      lead: [12, null, 15, null, 17, null, 15, null, 12, null, 10, null, 12, null, null, null] },
+      'fist':       { bpm: 150, root: 123, prog: [0, 8, 10, 7], drum: 'kkhsk.hskkhsk.ss',
+                      bass: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 12, 10, 10],
+                      lead: [15, null, 12, null, 15, null, 17, null, 15, null, 12, null, 10, null, 12, null] },
+      'fork':       { bpm: 144, root: 131, prog: [0, 1, 8, 7], drum: 'k.hsk.hsk.hsk.ss',
+                      bass: [0, 0, 12, 0, 0, 0, 13, 0, 0, 0, 12, 0, 0, 0, 13, 12],
+                      lead: [12, 13, 12, null, 15, null, 13, null, 12, 13, 12, null, 18, null, 17, null] }
     }
   },
 

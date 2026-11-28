@@ -157,6 +157,7 @@ const Game = (() => {
     if (!intro) { View.overlay(null); beginPlay(); return; }
     S.phase = 'mission';
     View.overlay('mission', { level: lv, seconds: C.TIMING.missionPopupSeconds });
+    scheduleBridge(lv, C.TIMING.missionPopupSeconds);
     wait(C.TIMING.missionPopupSeconds, () => { View.overlay(null); beginPlay(); });
   }
 
@@ -191,29 +192,49 @@ const Game = (() => {
     const now = performance.now();
     S.lv.startedAt = now;
     S.lv.lastTapAt = now - S.run.comboGap * MS; // 팝업 동안 멈춘 시간은 콤보 간격에 안 넣음
+    View.stopGroove();                          // 안내 화면 소리(넘기기로 일찍 끝났을 때)를 끊고 레벨 음악으로
     scheduleMusic();
     loop();
   }
 
   /* 레벨 음악을 오디오 시계로 미리 예약 (지금 시각부터 제한시간까지). 일시정지·레벨 끝에 View.stopGroove()
-   * 리듬 레벨: 카운트 박자에 딸깍, 그 뒤 악보 beat 격자에 음악 → 판정 박자와 같은 시계 (설계 5-7, 확정 5) */
+   * 리듬 레벨: 카운트 박자에 딸깍, 그 뒤 악보 beat 격자에 음악 → 판정 박자와 같은 시계 (설계 5-7, 확정 5)
+   * 마디 첫 칸 바탕음 + 16분 베이스, 남은 시간이 줄면 하이햇·경보음이 붙음 (config.js MUSIC) */
   const DRUM = { k: 'kick', s: 'snare', h: 'hat' };
   function scheduleMusic() {
     const lv = level(), M = C.MUSIC, song = M.levels[lv.key], ch = lv.mode === 'timing' ? S.lv.chart : null;   // 리듬 레벨만 악보 박자
     if (!song) return;
-    const beat = ch ? ch.beat : 60 / song.bpm, half = beat / 2;
-    const t = elapsed(), lim = lv.timeLimit, ev = [];
+    const beat = ch ? ch.beat : 60 / song.bpm, step = beat / M.div, bar = 16;
+    const t = elapsed(), lim = lv.timeLimit, ev = [], V = M.volume, T = M.tension;
     const from = ch ? ch.countIn * beat : 0;
-    if (ch) for (let i = 0; i < ch.countIn; i++) if (i * beat >= t) ev.push({ at: i * beat - t, voice: 'click', vol: C.RHYTHM.volume.click });
-    for (let k = 0; from + k * half <= lim; k++) {
-      const at = from + k * half - t;
-      if (at < 0) continue;
-      const d = DRUM[song.drum[k % song.drum.length]];
-      if (d) ev.push({ at, voice: d, vol: M.volume[d] });
-      const b = song.bass[k % song.bass.length], l = song.lead[k % song.lead.length];
-      if (b != null) ev.push({ at, voice: 'bass', vol: M.volume.bass, freq: song.root * Math.pow(2, b / 12) });
-      if (l != null) ev.push({ at, voice: 'lead', vol: M.volume.lead, freq: song.root * 2 * Math.pow(2, l / 12) });
+    const add = (at, voice, vol, freq, len) => { if (at >= 0) ev.push({ at, voice, vol, freq, len }); };
+    if (ch) for (let i = 0; i < ch.countIn; i++) add(i * beat - t, 'click', C.RHYTHM.volume.click);
+    let crashed = false;
+    for (let k = 0; from + k * step <= lim; k++) {
+      const pos = from + k * step, at = pos - t, p = pos / lim, i = k % bar;
+      const shift = song.prog[Math.floor(k / bar) % song.prog.length], root = song.root * Math.pow(2, shift / 12);
+      if (i === 0) add(at, 'pad', V.pad, root, Math.min(bar * step, lim - pos));   // 마디 첫 칸: 바탕음이 그 마디 내내(일시정지 뒤엔 다음 마디부터 — 박자 격자 유지)
+      const d = DRUM[song.drum[i]];
+      if (d) add(at, d, V[d]);
+      if (p >= T.hatsAt) {
+        if (d !== 'hat') add(at, 'hat', V.hat);              // 막판: 하이햇 16분으로 촘촘하게
+        if (!crashed) { crashed = true; add(at, 'crash', V.crash); }
+      }
+      if (p >= T.alarmAt && k % M.div === 0) add(at, 'alarm', V.alarm);
+      const b = song.bass[i], l = song.lead[i];
+      if (b != null) add(at, 'bass', V.bass, root * Math.pow(2, b / 12));
+      if (l != null) add(at, 'lead', V.lead, root * 2 * Math.pow(2, l / 12));
     }
+    View.schedule(ev);
+  }
+
+  /* 미션·점수 안내 화면 동안: 다음 레벨 근음으로 8분음표 베이스 + 차오르는 「쉬이익」 (음악이 끊기지 않게) */
+  function scheduleBridge(lv, seconds) {
+    const M = C.MUSIC, song = M.levels[lv.key];
+    if (!song) return;
+    const ch = lv.mode === 'timing' ? C.RHYTHM.charts[lv.chart] : null;
+    const step = (ch ? ch.beat : 60 / song.bpm) / M.bridge.div, ev = [{ at: 0, voice: 'riser', vol: M.volume.riser, len: seconds }];
+    for (let at = 0; at < seconds - step / 2; at += step) ev.push({ at, voice: 'bass', vol: M.volume.bass, freq: song.root });
     View.schedule(ev);
   }
 
@@ -549,6 +570,7 @@ const Game = (() => {
     View.renderScore(run.score);
     // 점수와 다음 도구 안내를 한 장면에 (개선 방향 ④)
     View.overlay('score', { level: lv, index: run.index, points, bonus, done, next: last ? null : LEVELS[run.index + 1], seconds: C.TIMING.scorePopupSeconds });
+    if (!last) scheduleBridge(LEVELS[run.index + 1], C.TIMING.scorePopupSeconds);
 
     wait(C.TIMING.scorePopupSeconds, () => {
       if (last) { finish(); return; }
@@ -574,12 +596,14 @@ const Game = (() => {
       View.overlay(null);
       S.phase = 'paused';
     } else if (S.phase === 'mission') {
+      View.stopGroove();
       clearTimers();
       View.overlay(null);
       S.phase = 'paused';
       S.resumeTo = 'level';
     } else if (S.phase === 'score') {
       // 점수 팝업 중에 나가면 다음 레벨은 돌아온 뒤 미션 팝업부터
+      View.stopGroove();
       clearTimers();
       View.overlay(null);
       if (S.run.index === LEVELS.length - 1) { finish(); return; }

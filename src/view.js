@@ -135,22 +135,38 @@ const View = (() => {
     }
     let gen = 0;   // stopAll마다 늘림 — 깨어나기를 기다리던 예약이 멈춘 뒤에 울리지 않게
     function track(node, end) { live.add(node); node.onended = () => live.delete(node); node.stop(end); }
-    function voice(name, when, vol, jitter, freq) {
+    /* len: 이번 한 번만 길이(초)를 바꿈 — 한 마디 내내 이어지는 바탕음·안내 화면 내내 올라가는 소리 */
+    function voice(name, when, vol, jitter, freq, len) {
       const v = C.RHYTHM.voices[name];
       if (!v) return;
       const c = ac();
       const j = 1 + (Math.random() * 2 - 1) * (jitter || 0);
+      const sec = len || v.seconds;
       const g = c.createGain();
-      g.gain.setValueAtTime(vol, when);
-      g.gain.exponentialRampToValueAtTime(vol / 200, when + v.seconds);
+      if (v.attack) {                       // 서서히 커졌다가(attack) 끝으로 갈수록 작아짐
+        g.gain.setValueAtTime(vol / 200, when);
+        g.gain.linearRampToValueAtTime(vol, when + v.attack * sec);
+      } else g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(vol / 200, when + sec);
       g.connect(c.destination);
       if (v.type === 'tone' || v.type === 'note') {
         const o = c.createOscillator();
         if (v.wave) o.type = v.wave;
         const from = v.type === 'note' ? freq : v.from * j, to = v.type === 'note' ? freq : v.to * j;
         o.frequency.setValueAtTime(from, when);
-        o.frequency.exponentialRampToValueAtTime(to, when + v.seconds);
-        o.connect(g); o.start(when); track(o, when + v.seconds);
+        o.frequency.exponentialRampToValueAtTime(to, when + sec);
+        let out = o;
+        if (v.lowpass) {                    // 거친 톱니파를 깎아 「두두두」 묵직하게
+          const lp = c.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = v.lowpass;
+          out = o.connect(lp);
+        }
+        out.connect(g); o.start(when); track(o, when + sec);
+        if (v.fifth) {                      // 바탕음: 5도 위 음을 겹쳐 화음처럼
+          const o2 = c.createOscillator();
+          o2.type = o.type; o2.frequency.setValueAtTime(from * 1.5, when);
+          o2.connect(out === o ? g : out); o2.start(when); track(o2, when + sec);
+        }
       }
       if (v.type === 'noise' || v.noise) {
         if (!noiseBuf) {
@@ -160,13 +176,17 @@ const View = (() => {
         }
         const n = c.createBufferSource();
         n.buffer = noiseBuf;
+        n.loop = true;                      // 0.5초보다 긴 잡음(올라가는 「쉬이익」)도 끊기지 않게
         const f = c.createBiquadFilter();
         f.type = v.filter || 'lowpass';
-        f.frequency.value = (v.freq || 400) * j;
+        if (v.sweep) {                      // 걸러 내는 높이가 점점 올라감 → 긴장이 차오르는 소리
+          f.frequency.setValueAtTime(v.sweep[0], when);
+          f.frequency.exponentialRampToValueAtTime(v.sweep[1], when + sec);
+        } else f.frequency.value = (v.freq || 400) * j;
         if (v.q) f.Q.value = v.q;
         const ng = c.createGain();
         ng.gain.value = v.type === 'noise' ? 1 : v.noise;
-        n.connect(f).connect(ng).connect(g); n.start(when); track(n, when + v.seconds);
+        n.connect(f).connect(ng).connect(g); n.start(when); track(n, when + sec);
       }
     }
 
@@ -214,7 +234,7 @@ const View = (() => {
           }
           const lat = c.outputLatency || c.baseLatency || 0;   // 스피커까지 늦는 만큼 당겨서 예약 → 화면 박자와 소리가 같은 순간
           const now = c.currentTime;   // 한 번만 읽음 — 예약 도중 오디오 시계가 넘어가도 모든 소리가 같은 기준
-          ev.forEach(e => voice(e.voice, Math.max(now, now + e.at - lat), e.vol, 0, e.freq));
+          ev.forEach(e => voice(e.voice, Math.max(now, now + e.at - lat), e.vol, 0, e.freq, e.len));
         } catch (e) { /* 소리 없이 진행 */ }
       },
       stopAll() { gen++; live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
