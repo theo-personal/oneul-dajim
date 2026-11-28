@@ -704,7 +704,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .rank-list li:last-child { border-bottom: 0; }
 .rank-list .rk { font-family: var(--font-title); font-size: 18px; color: var(--ink-soft); text-align: center; }
-.rank-list li:nth-child(1) .rk { color: #D4A017; }
 .rank-list .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-list .sc { font-family: var(--font-title); font-size: 18px; }
 .rank-list .re { margin-left: 4px; font-size: 12px; }
@@ -721,6 +720,17 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #days .run .mn { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #days .run .sc { font-family: var(--font-title); }
 #days .none { font-size: 13px; color: var(--line); }
+/* 접기: 순위 상위 showFirst줄·날마다 showPerDay판만 먼저 (그래픽 점검 11·12번) */
+#board:not(.all) .rank-list li.more, #days .day:not(.open) .run.more { display: none; }
+.more-btn { display: block; margin: 6px auto 0; }
+/* 1~3위 메달 */
+.rank-list li.m1 .rk, .rank-list li.m2 .rk, .rank-list li.m3 .rk {
+  width: 30px; height: 30px; margin: 0 auto; border-radius: 50%; border: 2px solid var(--outline);
+  display: grid; place-items: center; font-size: 16px; color: var(--outline);
+}
+.rank-list li.m1 .rk { background: #FFD43B; }
+.rank-list li.m2 .rk { background: #D9DEE5; }
+.rank-list li.m3 .rk { background: #E8A267; }
 #clearHistory { display: block; margin: 14px auto 0; }
 
 /* ---------- 닉네임 모달 ---------- */

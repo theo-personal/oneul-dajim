@@ -845,8 +845,9 @@ const View = (() => {
     ['board', 'sheet', 'boardDim', 'sheetDim'].forEach(id => $(id).classList.remove('open'));
   }
 
-  function rankRow(r, me) {
-    return '<li' + (me ? ' class="me"' : '') + '><span class="rk">' + r.rank + '</span><span class="nm">' + esc(r.nick) +
+  function rankRow(r, me, more) {
+    const cls = [me ? 'me' : '', r.rank <= 3 ? 'm' + r.rank : '', more ? 'more' : ''].filter(Boolean).join(' ');   // m1~m3 = 금·은·동 메달
+    return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span class="rk">' + r.rank + '</span><span class="nm">' + esc(r.nick) +
       (r.continued ? '<span class="re" title="이어하기 기록">♻</span>' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '</span></li>';
   }
 
@@ -858,7 +859,11 @@ const View = (() => {
     $('boardTitle').textContent = (d.online ? T.onlineTitle : T.localTitle) + ' · ' + month + '월';
     $('boardNote').innerHTML = d.online ? T.onlineNote : T.localNote;
     $('boardMeHead').textContent = d.online ? T.onlineMe : T.localMe;
-    $('boardList').innerHTML = d.top.length ? d.top.map(r => rankRow(r, !!r.me)).join('') : '<li class="empty">이번 달 기록이 아직 없어요. 한 판 다져 보세요!</li>';
+    const first = C.LEADERBOARD.showFirst;
+    $('boardList').innerHTML = d.top.length ? d.top.map((r, i) => rankRow(r, !!r.me, i >= first)).join('') : '<li class="empty">이번 달 기록이 아직 없어요. 한 판 다져 보세요!</li>';
+    $('board').classList.remove('all');
+    $('boardMore').hidden = d.top.length <= first;
+    $('boardMore').textContent = '더 보기 (' + d.top.length + '위까지)';
     $('boardMe').innerHTML = d.me ? rankRow(d.me, true) : '<li class="empty">아직 기록이 없어요</li>';
     $('fameList').innerHTML = d.fame.length ? d.fame.map(r => rankRow(r, false)).join('') : '<li class="empty">지난달 기록이 없어요</li>';
     $('boardNick').hidden = !d.nick;
@@ -875,9 +880,10 @@ const View = (() => {
       d.runs.forEach(r => { best = Math.max(best, r.score); });
       const head = '<div class="day-head">' + fmt(d.day) + (i === 0 ? ' · 오늘' : '') + '<span>' + d.runs.length + '판</span></div>';
       const body = d.runs.length
-        ? d.runs.map(r => '<div class="run"><span class="lv">' + ('완주 ' + (r.level || 0) + '/' + C.LEVELS.length) + '</span><span class="mn">' + (r.target ? esc(r.target) + ' → ' : '') + esc(r.menu || '메뉴 안 봄') + (r.continued ? ' ♻' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '점</span></div>').join('')
+        ? d.runs.map((r, k) => '<div class="run' + (k >= C.HISTORY.showPerDay ? ' more' : '') + '"><span class="lv">' + ('완주 ' + (r.level || 0) + '/' + C.LEVELS.length) + '</span><span class="mn">' + (r.target ? esc(r.target) + ' → ' : '') + esc(r.menu || '메뉴 안 봄') + (r.continued ? ' ♻' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '점</span></div>').join('')
         : '<div class="none">기록 없음</div>';
-      return '<div class="day">' + head + body + '</div>';
+      const rest = d.runs.length - C.HISTORY.showPerDay;   // 나머지는 접어 둠 (점검 12번)
+      return '<div class="day">' + head + body + (rest > 0 ? '<button class="link more-btn" data-open-day>나머지 ' + rest + '판 보기</button>' : '') + '</div>';
     }).join('');
     $('weekSum').textContent = runs ? C.HISTORY.days + '일 동안 ' + runs + '판 · 최고 ' + best.toLocaleString('ko-KR') + '점' : '최근 ' + C.HISTORY.days + '일 동안 기록이 없어요';
     $('clearHistory').hidden = !runs;
@@ -971,6 +977,8 @@ const View = (() => {
     /* PC 스페이스바: 누르고 있기(repeat)는 1번만. 플레이 중에는 버튼이 눌리지 않게 막음 */
     const playing = () => $('app').dataset.screen === 'play';
     /* 화나게 한 것 고르기: 보기 누르기 / 직접 쓰기 / PC 숫자키 */
+    $('boardMore').addEventListener('click', () => { $('board').classList.add('all'); $('boardMore').hidden = true; });
+    $('days').addEventListener('click', e => { const b = e.target.closest('[data-open-day]'); if (b) { b.closest('.day').classList.add('open'); b.remove(); } });
     $('pickList').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) G.pickTarget(b.dataset.pick); });
     $('pickOwn').addEventListener('submit', e => { e.preventDefault(); if (!G.pickTarget($('pickInput').value)) toast('한 글자 이상 적어 주세요'); });
     document.addEventListener('keydown', e => {
