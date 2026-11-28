@@ -715,7 +715,7 @@ const Game = (() => {
     return {
       score: run.score, relief, metaText,
       target: run.target || '',
-      targetLine: run.target ? C.ANGER_TARGET.resultLine.replace('{target}', run.target) : '',
+      targetLine: run.target ? (relief >= 100 ? C.ANGER_TARGET.resultLine : C.ANGER_TARGET.resultLinePartial.replace('{n}', relief)).replace('{target}', run.target) : '',
       allClear: run.cleared === LEVELS.length,
       crits: run.crits,
       nick: Records.nickText(),

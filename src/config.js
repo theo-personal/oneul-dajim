@@ -272,7 +272,8 @@ const CONFIG = {
     options: ['상사', '야근', '지하철', '고객', '회의', '월요일', '나 자신'],   // PC는 숫자키 1~7
     maxLength: 8,                // 직접 쓰기 최대 글자 수
     customPlaceholder: '직접 쓰기 (8자까지)',
-    resultLine: '오늘의 {target}, 다진 마늘이 됐어요'
+    resultLine: '오늘의 {target}, 다진 마늘이 됐어요',
+    resultLinePartial: '오늘의 {target}, {n}% 다졌어요'   // 화가 남았을 때 (점검 15번)
   },
 
   /* ---------- 화 = 상대의 체력 (기획서 2-4 → 그림·효과음 개편 설계 5-3·9-1, 2026-11-19) ----------
@@ -441,6 +442,14 @@ const CONFIG = {
 
   /* ---------- 문구 ---------- */
   TEXT: {
+    hint: {                      // 플레이 화면 아래 안내 [폰, PC] — 레벨 조작법(mode)마다
+      default: ['마늘을 터치', 'Space'],
+      hold: ['꾹 눌렀다가 초록에서 떼기', 'Space 길게'],
+      alt: ['왼쪽·오른쪽 번갈아 터치', '← →'],
+      timing: ['박자에 맞춰 터치', 'Space'],
+      mash: ['마구 터치', 'Space'],
+      aim: ['굴러다니는 조각을 콕', '마우스 클릭']
+    },
     board: {                     // 순위 시트 — 서버 순위(online)와 이 기기 기록(local)
       onlineTitle: '이번 달 순위', localTitle: '내 최고 기록',
       onlineNote: '모두의 이번 달 최고 점수 · 한 기기당 가장 높은 한 판',

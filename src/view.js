@@ -308,6 +308,7 @@ const View = (() => {
   function bigWord(text, strength) {
     if (!text) return;
     const w = document.createElement('span');
+    $('fx').querySelectorAll('.big-word').forEach(o => o.remove());   // 한 번에 하나만 — 앞 글자가 잔상처럼 겹치지 않게 (점검 5번)
     w.className = 'big-word';
     w.textContent = text;
     w.style.setProperty('--s', strength);
@@ -451,6 +452,8 @@ const View = (() => {
       lane.innerHTML = '<i class="hitline"></i>' + [...chart.pattern].filter(c => c === 'x').map(() => '<b class="note"></b>').join('');
     }
     stage.setAttribute('aria-label', lv.name + '로 마늘 패기 (탭 또는 스페이스바)');
+    const H = C.TEXT.hint[lv.mode] || C.TEXT.hint.default;   // 조작법에 맞는 안내 (점검 6번)
+    document.querySelector('#s-play .hint').innerHTML = esc(H[0]) + '<span class="pc"> / ' + esc(H[1]) + '</span>';
     renderGarlic(0, false);
     $('fx').innerHTML = '';
     setBar($('progBar'), 0);
