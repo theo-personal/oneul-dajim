@@ -140,7 +140,7 @@ try {
               if (n !== undefined && k !== lastNote && t >= n - 0.004) { lastNote = k; G.tap(now); }
             } else if (lv.mode === 'hold') {
               if (L.holdStart === null) { if (now - lastTap > 120) { lastTap = now; G.tap(now); } }
-              else if ((now - L.holdStart) / 1000 / L.chart.fillSeconds >= 0.75) G.release(now);
+              else if ((now - L.holdStart) / 1000 / L.chart.fillSeconds >= (L.chart.perfect[0] + L.chart.perfect[1]) / 2) G.release(now);   // 이 판의 진한 초록 한가운데서 뗌
             } else if (lv.mode === 'alt') {
               if (now - lastTap > 200) { lastTap = now; side = side === 'L' ? 'R' : 'L'; G.tap(now, side); }
             } else if (lv.mode === 'aim') {

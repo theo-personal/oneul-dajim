@@ -25,14 +25,15 @@ const CONFIG = {
   /* ---------- 레벨별 도구 6종 (기획서 2-2) ----------
    * taps: 1쪽당 탭 수, timeLimit: 제한시간(초), relief: 화 해소량
    * mission: 미션 팝업 문구, image: src/assets/images/ 안의 파일 이름(확장자 제외)
-   * 필요 속도 = taps ÷ timeLimit → LV1 초당 1.2회 ~ LV6 초당 4.6회 */
+   * 필요 속도 = taps ÷ timeLimit → LV1 초당 1.3회 ~ LV6 초당 4.5회 (점수 크기도 이 속도로 정해짐)
+   * 시간 = 조사 A안(docs/레벨-길이-무작위-조사-2026-11-28.md): 한 판 약 1분 35초, 5레벨은 쉬어 가는 레벨 */
   LEVELS: [
-    { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 6,  timeLimit: 5.0, sound: '위이이잉—',     mission: '꾹 눌렀다가 초록에서 떼기!',        taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer', mode: 'hold', chart: 'mixer', bg: ['#D8F75C', '#2E9E3A'], word: '위이잉!' },
-    { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 10, timeLimit: 5.4, sound: '드르륵 드르륵', mission: '왼쪽·오른쪽 번갈아 일정하게 돌려!', taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer', mode: 'alt', chart: 'crank', bg: ['#8FE6FF', '#138C9A'], word: '드르륵!' },
-    { level: 3, key: 'mortar',     name: '절구',        taps: 14, timeLimit: 6.4, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar', bg: ['#FFB547', '#C9241F'], word: '쿵!!' },
-    { level: 4, key: 'knife',      name: '칼과 도마',   taps: 20, timeLimit: 7.4, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife', bg: ['#FFEA5C', '#F07A12'], word: '탁탁탁!' },
-    { level: 5, key: 'fist',       name: '맨주먹',      taps: 26, timeLimit: 6.6, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong', mode: 'mash', chart: 'fist', bg: ['#FF4D6D', '#7E1675'], word: '퍽!!' },
-    { level: 6, key: 'fork',       name: '포크',        taps: 32, timeLimit: 7.0, sound: '콕! 콕!',       mission: '굴러다니는 조각을 콕! (PC는 마우스)', taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork', mode: 'aim', chart: 'fork', bg: ['#B47CFF', '#23206B'], word: '콕!' }
+    { level: 1, key: 'auto-mixer', name: '자동 믹서기', taps: 14, timeLimit: 11, sound: '위이이잉—',     mission: '꾹 눌렀다가 초록에서 떼기!',        taste: '몇 번만 눌러도 끝나는 몸풀기',               relief: 12, image: 'tool-auto-mixer', mode: 'hold', chart: 'mixer', bg: ['#D8F75C', '#2E9E3A'], word: '위이잉!' },
+    { level: 2, key: 'hand-mixer', name: '수동 믹서기', taps: 24, timeLimit: 12, sound: '드르륵 드르륵', mission: '왼쪽·오른쪽 번갈아 일정하게 돌려!', taste: '손잡이를 돌리듯 연타하는 맛',                relief: 15, image: 'tool-hand-mixer', mode: 'alt', chart: 'crank', bg: ['#8FE6FF', '#138C9A'], word: '드르륵!' },
+    { level: 3, key: 'mortar',     name: '절구',        taps: 30, timeLimit: 15.5, sound: '쿵! 쿵!',       mission: '공이가 바닥에 닿는 순간 쿵!',       taste: '한 방 한 방이 묵직함',                       relief: 17, image: 'tool-mortar', mode: 'timing', chart: 'mortar', bg: ['#FFB547', '#C9241F'], word: '쿵!!' },
+    { level: 4, key: 'knife',      name: '칼과 도마',   taps: 50, timeLimit: 17.9, sound: '탁탁탁',        mission: '흘러오는 박자가 선에 닿을 때 탁!',  taste: '리듬감 있게 정성껏 다지는 맛',               relief: 18, image: 'tool-knife', mode: 'timing', chart: 'knife', bg: ['#FFEA5C', '#F07A12'], word: '탁탁탁!' },
+    { level: 5, key: 'fist',       name: '맨주먹',      taps: 40, timeLimit: 10, sound: '퍽! 퍽!',       mission: '오늘 쌓인 화, 주먹으로 터뜨려라!',  taste: '직접 패는 쾌감이 최고. 화면이 크게 흔들림', relief: 20, image: 'tool-fist', shake: 'strong', mode: 'mash', chart: 'fist', bg: ['#FF4D6D', '#7E1675'], word: '퍽!!' },
+    { level: 6, key: 'fork',       name: '포크',        taps: 72, timeLimit: 16, sound: '콕! 콕!',       mission: '굴러다니는 조각을 콕! (PC는 마우스)', taste: '찔러도 찔러도 안 다져지는 극한의 인내. 최종 보스', relief: 25, image: 'tool-fork', mode: 'aim', chart: 'fork', bg: ['#B47CFF', '#23206B'], word: '콕!' }
   ],
 
   /* ---------- 타이밍 레벨 (개선 방향 7장 — 리듬게임식 판정) ----------
@@ -47,17 +48,21 @@ const CONFIG = {
   RHYTHM: {
     charts: {
       mortar: {                  // LV3 절구 「쿵!」: 느리고 무거운 일정 박자(80BPM) — 카운트 2박(1.5초) 뒤 7박, 마지막 6.0초
-        view: 'ring', beat: 0.75, countIn: 2, step: 0.75, pattern: 'xxxxxxx',
+        view: 'ring', beat: 0.75, countIn: 2, step: 0.75,
+        gen: { type: 'rests', slots: 19, rests: 4, keep: [2, 1] },   // 판마다: 19박 중 4박을 무작위로 쉼(쉼 연속 금지, 처음 2박·마지막 1박은 항상 침) → 15박
         hats: false, hit: 'thump',                       // 바탕 드럼에 하이햇 없음, 치는 소리 = 쿵
         perfect: 0.06, good: 0.13, judge: 0.22,
-        power: { perfect: 3, good: 2, miss: 0, empty: -1 }  // 14 = 완벽 5번 또는 완벽 3·좋아 3. empty = 박자 밖 헛손질
+        power: { perfect: 3, good: 2, miss: 0, empty: -1 }  // 30 = 완벽 10번 또는 15박 모두 좋아. empty = 박자 밖 헛손질
       },
       knife: {                   // LV4 칼 「다져!」: 빠른 패턴(120BPM 8분음표) — 카운트 한 마디(4박 2초) 뒤 13박, 마지막 7.0초
         view: 'lane', beat: 0.5, countIn: 4, step: 0.25,
         hats: true, hit: 'chop',                         // 바탕 드럼에 하이햇(엇박), 치는 소리 = 탁
-        pattern: 'x.x.x.x.' + 'x.x.xxx.' + 'xxx.x',      // 탁 탁 탁 탁 / 탁 탁 탁탁탁 / 탁탁탁 탁
+        gen: { type: 'chunks', bars: 7, hardMax: 3,      // 판마다: 2박(8칸) 조각 7개를 셔플 가방으로 뽑고 마지막은 end → 64칸 32박
+               easy: ['x.x.x.x.', 'x.x.xx..', 'xx..x.x.', 'x...x.xx'],
+               hard: ['xxx.x...', 'x.xxx...', '.x.xx.x.', 'xx.x.x..', '.xx.x.x.'],   // 조각마다 4박 = 밀도 고정(공정)
+               end: 'x.x.x.x.' },
         perfect: 0.045, good: 0.09, judge: 0.12,         // 박자 간격(0.25)의 절반보다 좁게
-        power: { perfect: 2, good: 1.6, miss: 0, empty: -1 },  // 20칸: 완벽만이면 10박, 모두 좋아여도 13박(20.8)이면 완주. 헛손질은 -1(마구 연타 방지)
+        power: { perfect: 2, good: 1.6, miss: 0, empty: -1 },  // 50칸: 완벽만이면 25박, 32박 모두 좋아(51.2)여도 완주. 헛손질은 -1(마구 연타 방지)
         approachSeconds: 1.2                              // 음표가 오른쪽 끝에서 판정선까지 오는 시간
       }
     },
@@ -153,6 +158,7 @@ const CONFIG = {
   MUSIC: {
     volume: { kick: 0.3, snare: 0.17, hat: 0.07, bass: 0.13, lead: 0.06, pad: 0.05, alarm: 0.045, crash: 0.1, riser: 0.16 },
     div: 4,
+    ahead: 1.5,                  // 이 초만큼 앞까지만 조금씩 예약(레벨이 길어도 한꺼번에 수백 개 만들지 않음)
     tension: { hatsAt: 0.6, alarmAt: 0.85 },
     bridge: { div: 2 },          // 안내 화면 베이스는 8분음표
     levels: {
@@ -186,7 +192,7 @@ const CONFIG = {
       fillSeconds: 1.0,          // 게이지가 끝까지 차는 시간
       zone: [0.6, 0.88],         // 좋아 구간 (연한 초록)
       perfect: [0.7, 0.8],       // 완벽 구간 (진한 초록)
-      power: { perfect: 3, good: 2, miss: 0 },   // 6칸 = 완벽 2번 또는 좋아 3번 (몸풀기)
+      power: { perfect: 3, good: 2, miss: 0 },   // 14칸 = 완벽 5번 또는 좋아 7번 (몸풀기)
       hit: 'thump',              // 떼는 순간 소리
       motor: { from: 90, to: 420, volume: 0.07 }  // 누르는 동안 모터 소리(게이지에 따라 높아짐)
     }
@@ -202,7 +208,7 @@ const CONFIG = {
       max: 10,                   // 게이지 끝 = 초당 10번
       smooth: 0.4,               // 빠르기 이동 평균에서 새 탭의 비중
       stallSeconds: 0.7,         // 이만큼 안 치면 손잡이가 멈춤(빠르기 0) (0.5 → 0.7, 한 번 머뭇거려도 덜 떨어지게)
-      gain: 5,                   // 초록 구간에서 초당 진행 칸 → 10칸 = 2초 (2.5초 → 2초)
+      gain: 5,                   // 초록 구간에서 초당 진행 칸 → 24칸 = 약 4.8초
       slowCueSeconds: 0.8,       // 치고 있는데 계속 느리면 이 간격마다 「느려요」
       hit: 'ratchet',            // 한 번 칠 때 「드륵」
       motor: { from: 70, to: 230, volume: 0.05 }  // 초록 구간에서 도는 소리
@@ -215,7 +221,7 @@ const CONFIG = {
    * 콤보가 rush.combo 이상이면 한 방 진행량에 rush.mult를 곱함(몰아칠수록 시원하게). */
   MASH: {
     fist: {
-      power: { touch: 1, mouse: 0.85, key: 0.65 },   // 26칸 = 터치 26번 / 마우스 약 31번 / 키보드 40번 (러시 전)
+      power: { touch: 1, mouse: 0.85, key: 0.65 },   // 40칸 = 터치 40번 / 마우스 약 47번 / 키보드 약 62번 (러시 전)
       rush: [ { combo: 20, mult: 1.25 }, { combo: 40, mult: 1.5 } ]
     }
   },
@@ -227,13 +233,24 @@ const CONFIG = {
    * 좌표는 무대 기준 0~1 (무대는 정사각형). */
   AIM: {
     fork: {
-      pieces: 2, size: 3,                    // 큰 조각 2개 → 찌르기 14번
+      pieces: 4, size: 3,                    // 큰 조각 4개 → 찌르기 28번
       area: [0.08, 0.44, 0.92, 0.9],         // 조각이 굴러다니는 도마 영역 [왼, 위, 오른, 아래]
       speed:  { 3: 0.12, 2: 0.2, 1: 0.3 },   // 크기별 이동 속도(무대 너비/초)
       radius: { 3: 0.085, 2: 0.065, 1: 0.048 }, // 크기별 반지름(무대 너비 기준)
       touchSlop: 0.03,                       // 손가락은 덜 정확하니 터치일 때 명중 범위를 이만큼 넓힘
       hit: 'stab'                            // 찌를 때 소리
     }
+  },
+
+  /* ---------- 판마다 바뀌는 난이도 (2026-11-28 — 조사 문서 3장) ----------
+   * 레벨이 시작될 때 그 판에서만 쓸 설정 복사본을 범위 안에서 흔듦(완전 무작위 아님 — 운 탓 줄이기).
+   * 리듬 악보는 RHYTHM.charts[].gen으로 매번 새로 짬. */
+  VARY: {
+    hold: { shift: 0.06, perfectScale: [0.85, 1.15], perfectMin: 0.08 },   // 초록 구간 위치 ±, 진한 초록 폭 배수
+    alt:  { shift: 0.6, minLow: 1.8 },                                    // 초록 빠르기 구간 ±(초당 번), 아래 끝 최소
+    mash: { rushScale: [0.85, 1.15] },                                    // 러시가 걸리는 콤보 수 배수
+    aim:  { speedScale: [0.8, 1.2], jitter: 0.08 },                       // 조각 빠르기 배수, 출발 위치 흔들림(고르게 퍼진 자리에서 ±)
+    music: { leadShift: [0, 4, 8], progShift: [0, 1, 2, 3] }              // 멜로디 시작 칸·화음 진행 시작 마디
   },
 
   /* ---------- 다져지는 단계 (기획서 2-3) ----------

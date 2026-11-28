@@ -133,6 +133,7 @@ const View = (() => {
       if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume();   // 아이폰은 앱 복귀 뒤 'interrupted'
       return ctx;
     }
+    let songBase = null;   // 곡 0초에 해당하는 오디오 시계 시각 (레벨마다 reset)
     let gen = 0;   // stopAll마다 늘림 — 깨어나기를 기다리던 예약이 멈춘 뒤에 울리지 않게
     function track(node, end) { live.add(node); node.onended = () => live.delete(node); node.stop(end); }
     /* len: 이번 한 번만 길이(초)를 바꿈 — 한 마디 내내 이어지는 바탕음·안내 화면 내내 올라가는 소리 */
@@ -219,7 +220,9 @@ const View = (() => {
         } catch (e) { /* 소리 없이 진행 */ }
       },
       /* 음악·박자 예약: ev = [{ at: 지금부터 초, voice, vol, freq? }] */
-      schedule(ev) {
+      /* 곡 예약: song = { t: 지금 곡 안의 초, reset }. ev의 pos(곡 안의 초)를 「곡 0초 = 오디오 시계 songBase」 하나로 환산 →
+       * 조금씩 나눠 예약해도 모든 소리가 같은 격자 위 (오디오 시계는 약 3ms 단위로만 넘어가서, 매번 새로 읽으면 어긋남) */
+      schedule(ev, song) {
         if (!on) return;
         try {
           const c = ac();
@@ -228,16 +231,18 @@ const View = (() => {
             c.resume().then(() => {
               if (!on || my !== gen) return;
               const waited = (performance.now() - asked) / 1000;
-              Sound.schedule(ev.map(e => Object.assign({}, e, { at: e.at - waited })).filter(e => e.at >= 0));
+              if (song) Sound.schedule(ev.filter(e => e.pos >= song.t + waited), { t: song.t + waited, reset: song.reset });
+              else Sound.schedule(ev.map(e => Object.assign({}, e, { at: e.at - waited })).filter(e => e.at >= 0));
             }).catch(() => {});
             return;
           }
           const lat = c.outputLatency || c.baseLatency || 0;   // 스피커까지 늦는 만큼 당겨서 예약 → 화면 박자와 소리가 같은 순간
           const now = c.currentTime;   // 한 번만 읽음 — 예약 도중 오디오 시계가 넘어가도 모든 소리가 같은 기준
-          ev.forEach(e => voice(e.voice, Math.max(now, now + e.at - lat), e.vol, 0, e.freq, e.len));
+          if (song && (song.reset || songBase === null)) songBase = now - lat - song.t;
+          ev.forEach(e => voice(e.voice, Math.max(now, song ? songBase + e.pos : now + e.at - lat), e.vol, 0, e.freq, e.len));
         } catch (e) { /* 소리 없이 진행 */ }
       },
-      stopAll() { gen++; live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
+      stopAll() { gen++; songBase = null; live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
       /* 모터 소리: 누르는 동안 계속, g(0~1)에 따라 높아짐 */
       motor(m, g) {
         if (!on) return;
@@ -423,19 +428,19 @@ const View = (() => {
     const tool = stage.querySelector('.layer.tool');
     tool.style.left = ''; tool.style.top = '';      // 조준 레벨에서 옮긴 포크 자리 되돌림
     if (lv.mode === 'hold') {
-      const h = C.HOLD[lv.chart];
+      const h = d.chart;                           // 이 판 전용(초록 구간이 판마다 조금 다름)
       stage.style.setProperty('--z0', h.zone[0]); stage.style.setProperty('--z1', h.zone[1]);
       stage.style.setProperty('--p0', h.perfect[0]); stage.style.setProperty('--p1', h.perfect[1]);
       stage.style.setProperty('--g', 0);
     }
     if (lv.mode === 'alt') {                       // 빠르기 게이지: 초록 = zone, 진한 초록 없음
-      const a = C.ALT[lv.chart];
+      const a = d.chart;
       stage.style.setProperty('--z0', a.zone[0] / a.max); stage.style.setProperty('--z1', a.zone[1] / a.max);
       stage.style.setProperty('--p0', 0); stage.style.setProperty('--p1', 0);
       stage.style.setProperty('--g', 0);
       stage.dataset.next = '';
     }
-    const chart = lv.mode === 'timing' ? C.RHYTHM.charts[lv.chart] : null;
+    const chart = lv.mode === 'timing' ? d.chart : null;   // 이 판에 새로 짠 악보
     stage.dataset.rhythm = chart ? chart.view : '';
     stage.style.setProperty('--pestle', 0);
     stage.style.setProperty('--ring-op', 0);
@@ -999,7 +1004,7 @@ const View = (() => {
 
   return {
     init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderKo, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue, renderPieces, aimStab,
-    schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(), wakeAudio: () => Sound.wake(),
+    schedule: (ev, song) => Sound.schedule(ev, song), stopGroove: () => Sound.stopAll(), wakeAudio: () => Sound.wake(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };

@@ -128,6 +128,61 @@ const Game = (() => {
     View.renderKo(S.run.anger, S.run.target);
   }
 
+  /* ---------- 판마다 바뀌는 난이도 (CONFIG.VARY, 조사 문서 3장) ---------- */
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  function varyChart(lv) {
+    const V = C.VARY;
+    if (lv.mode === 'timing') { const ch = C.RHYTHM.charts[lv.chart]; return Object.assign({}, ch, { pattern: makePattern(ch.gen) }); }
+    if (lv.mode === 'hold') {                            // 초록 구간을 통째로 옮기고 진한 초록 폭을 조금 바꿈
+      const h = C.HOLD[lv.chart], H = V.hold, off = rand(-H.shift, H.shift);
+      const c = (h.perfect[0] + h.perfect[1]) / 2 + off, half = Math.max(H.perfectMin, (h.perfect[1] - h.perfect[0]) * rand(...H.perfectScale)) / 2;
+      const zone = [h.zone[0] + off, h.zone[1] + off];
+      return Object.assign({}, h, { zone, perfect: [Math.max(zone[0], c - half), Math.min(zone[1], c + half)] });
+    }
+    if (lv.mode === 'alt') {
+      const a = C.ALT[lv.chart], off = rand(-V.alt.shift, V.alt.shift);
+      return Object.assign({}, a, { zone: [Math.max(V.alt.minLow, a.zone[0] + off), a.zone[1] + off] });
+    }
+    if (lv.mode === 'mash') {
+      const m = C.MASH[lv.chart], k = rand(...V.mash.rushScale);
+      return Object.assign({}, m, { rush: m.rush.map(r => Object.assign({}, r, { combo: Math.round(r.combo * k) })) });
+    }
+    if (lv.mode === 'aim') {
+      const a = C.AIM[lv.chart], k = rand(...V.aim.speedScale), speed = {};
+      Object.keys(a.speed).forEach(z => { speed[z] = a.speed[z] * k; });
+      return Object.assign({}, a, { speed });
+    }
+    return null;
+  }
+  function varyMusic() { const V = C.VARY.music; return { lead: pick(V.leadShift), prog: pick(V.progShift) }; }
+
+  /* 리듬 악보 생성 — 'x' 박자, '.' 쉼, 한 글자 = step초 */
+  function makePattern(g) {
+    if (g.type === 'rests') {                            // slots박 중 rests박을 쉼: 쉼 연속 금지, 처음 keep[0]박·마지막 keep[1]박은 항상 침
+      const p = Array(g.slots).fill('x');
+      let left = g.rests, guard = 0;
+      while (left > 0 && guard++ < 1000) {
+        const i = g.keep[0] + Math.floor(Math.random() * (g.slots - g.keep[0] - g.keep[1]));
+        if (p[i] === '.' || p[i - 1] === '.' || p[i + 1] === '.') continue;
+        p[i] = '.'; left--;
+      }
+      return p.join('');
+    }
+    // 'chunks': 셔플 가방(뽑은 조각은 가방이 빌 때까지 다시 안 나옴), 같은 조각 연속 금지, 어려운 조각 hardMax개까지
+    let bag = [], prev = null, hard = 0;
+    const out = [];
+    while (out.length < g.bars) {
+      if (!bag.length) bag = g.easy.concat(g.hard).sort(() => Math.random() - 0.5);
+      const c = bag.pop();
+      const isHard = g.hard.includes(c);
+      if (c === prev || (isHard && hard >= g.hardMax)) continue;
+      if (isHard) hard++;
+      out.push(c); prev = c;
+    }
+    return out.join('') + g.end;
+  }
+
   /* 미션 팝업 → 자동으로 플레이 시작 (기획서 3-5).
    * intro=false: 점수 장면에서 다음 도구를 이미 보여 줬으니 바로 시작 (개선 방향 ④) */
   function startLevel(intro = true) {
@@ -139,21 +194,21 @@ const Game = (() => {
              aim: null,                                                    // 조준 레벨 상태(조각 목록)
              angerFrom: S.run.anger };                                     // 이 레벨을 시작할 때 화(상대 체력)
     const lv = level();
+    S.lv.chart = varyChart(lv);                          // 판마다 범위 안에서 바뀐 이 판 전용 설정 (CONFIG.VARY)
+    S.lv.music = varyMusic();
     if (lv.mode === 'timing') {
-      const ch = C.RHYTHM.charts[lv.chart];
-      S.lv.chart = ch;
+      const ch = S.lv.chart;
       const lead = ch.countIn * ch.beat;                 // 카운트가 끝나는 순간 악보 시작
       [...ch.pattern].forEach((c, i) => { if (c === 'x') S.lv.notes.push(lead + i * ch.step); });
     }
-    if (lv.mode === 'hold') S.lv.chart = C.HOLD[lv.chart];
     if (lv.mode === 'aim') {
-      const ch = C.AIM[lv.chart];
-      S.lv.chart = ch;
+      const ch = S.lv.chart, V = C.VARY.aim, w = (ch.area[2] - ch.area[0]) / ch.pieces;
       S.lv.aim = { pieces: [], nextId: 0, total: ch.pieces * (Math.pow(2, ch.size) - 1), frameAt: 0 };
-      for (let i = 0; i < ch.pieces; i++) spawnPiece(ch.size, ch.area[0] + (ch.area[2] - ch.area[0]) * (i + 0.5) / ch.pieces, (ch.area[1] + ch.area[3]) / 2);
+      for (let i = 0; i < ch.pieces; i++)                // 고르게 퍼진 자리 ± 흔들림 → 구석에 몰리지 않음
+        spawnPiece(ch.size, ch.area[0] + w * (i + 0.5) + rand(-V.jitter, V.jitter), ch.area[1] + (ch.area[3] - ch.area[1]) * rand(0.3, 0.7));
     }
-    if (lv.mode === 'alt') { S.lv.chart = C.ALT[lv.chart]; S.lv.alt = { last: null, side: null, rate: 0, zone: 'slow', frameAt: 0, cueAt: 0 }; }
-    View.renderLevel({ level: lv, index: S.run.index, score: S.run.score, anger: S.run.anger, target: S.run.target });
+    if (lv.mode === 'alt') S.lv.alt = { last: null, side: null, rate: 0, zone: 'slow', frameAt: 0, cueAt: 0 };
+    View.renderLevel({ level: lv, chart: S.lv.chart, index: S.run.index, score: S.run.score, anger: S.run.anger, target: S.run.target });
     if (!intro) { View.overlay(null); beginPlay(); return; }
     S.phase = 'mission';
     View.overlay('mission', { level: lv, seconds: C.TIMING.missionPopupSeconds });
@@ -193,7 +248,7 @@ const Game = (() => {
     S.lv.startedAt = now;
     S.lv.lastTapAt = now - S.run.comboGap * MS; // 팝업 동안 멈춘 시간은 콤보 간격에 안 넣음
     View.stopGroove();                          // 안내 화면 소리(넘기기로 일찍 끝났을 때)를 끊고 레벨 음악으로
-    scheduleMusic();
+    scheduleMusic(true);
     loop();
   }
 
@@ -201,31 +256,35 @@ const Game = (() => {
    * 리듬 레벨: 카운트 박자에 딸깍, 그 뒤 악보 beat 격자에 음악 → 판정 박자와 같은 시계 (설계 5-7, 확정 5)
    * 마디 첫 칸 바탕음 + 16분 베이스, 남은 시간이 줄면 하이햇·경보음이 붙음 (config.js MUSIC) */
   const DRUM = { k: 'kick', s: 'snare', h: 'hat' };
-  function scheduleMusic() {
+  /* reset=true: 지금 시각부터 새로 시작(레벨 시작·일시정지 뒤·소리 켬). 그 뒤엔 매 화면마다 불러 ahead초 앞까지만 이어 예약 */
+  function scheduleMusic(reset) {
     const lv = level(), M = C.MUSIC, song = M.levels[lv.key], ch = lv.mode === 'timing' ? S.lv.chart : null;   // 리듬 레벨만 악보 박자
     if (!song) return;
     const beat = ch ? ch.beat : 60 / song.bpm, step = beat / M.div, bar = 16;
-    const t = elapsed(), lim = lv.timeLimit, ev = [], V = M.volume, T = M.tension;
+    const t = elapsed(), lim = lv.timeLimit, ev = [], V = M.volume, T = M.tension, mv = S.lv.music;
     const from = ch ? ch.countIn * beat : 0;
-    const add = (at, voice, vol, freq, len) => { if (at >= 0) ev.push({ at, voice, vol, freq, len }); };
-    if (ch) for (let i = 0; i < ch.countIn; i++) add(i * beat - t, 'click', C.RHYTHM.volume.click);
-    let crashed = false;
-    for (let k = 0; from + k * step <= lim; k++) {
-      const pos = from + k * step, at = pos - t, p = pos / lim, i = k % bar;
-      const shift = song.prog[Math.floor(k / bar) % song.prog.length], root = song.root * Math.pow(2, shift / 12);
-      if (i === 0) add(at, 'pad', V.pad, root, Math.min(bar * step, lim - pos));   // 마디 첫 칸: 바탕음이 그 마디 내내(일시정지 뒤엔 다음 마디부터 — 박자 격자 유지)
-      const d = DRUM[song.drum[i]];
-      if (d) add(at, d, V[d]);
-      if (p >= T.hatsAt) {
-        if (d !== 'hat') add(at, 'hat', V.hat);              // 막판: 하이햇 16분으로 촘촘하게
-        if (!crashed) { crashed = true; add(at, 'crash', V.crash); }
-      }
-      if (p >= T.alarmAt && k % M.div === 0) add(at, 'alarm', V.alarm);
-      const b = song.bass[i], l = song.lead[i];
-      if (b != null) add(at, 'bass', V.bass, root * Math.pow(2, b / 12));
-      if (l != null) add(at, 'lead', V.lead, root * 2 * Math.pow(2, l / 12));
+    const add = (pos, voice, vol, freq, len) => { if (pos >= t) ev.push({ pos, voice, vol, freq, len }); };   // pos = 곡 안의 초
+    if (reset) {
+      S.lv.musicK = Math.max(0, Math.ceil((t - from) / step - 1e-9));
+      if (ch) for (let i = 0; i < ch.countIn; i++) add(i * beat, 'click', C.RHYTHM.volume.click);
     }
-    View.schedule(ev);
+    for (let k = S.lv.musicK; from + k * step <= Math.min(lim, t + M.ahead); k++) {
+      S.lv.musicK = k + 1;
+      const pos = from + k * step, p = pos / lim, i = k % bar;
+      const shift = song.prog[(Math.floor(k / bar) + mv.prog) % song.prog.length], root = song.root * Math.pow(2, shift / 12);
+      if (i === 0) add(pos, 'pad', V.pad, root, Math.min(bar * step, lim - pos));   // 마디 첫 칸: 바탕음이 그 마디 내내(일시정지 뒤엔 다음 마디부터 — 박자 격자 유지)
+      const d = DRUM[song.drum[i]];
+      if (d) add(pos, d, V[d]);
+      if (p >= T.hatsAt) {
+        if (d !== 'hat') add(pos, 'hat', V.hat);              // 막판: 하이햇 16분으로 촘촘하게
+        if ((pos - step) / lim < T.hatsAt) add(pos, 'crash', V.crash);   // 막판에 들어서는 첫 칸 「촤아」
+      }
+      if (p >= T.alarmAt && k % M.div === 0) add(pos, 'alarm', V.alarm);
+      const b = song.bass[i], l = song.lead[(i + mv.lead) % song.lead.length];
+      if (b != null) add(pos, 'bass', V.bass, root * Math.pow(2, b / 12));
+      if (l != null) add(pos, 'lead', V.lead, root * 2 * Math.pow(2, l / 12));
+    }
+    if (ev.length || reset) View.schedule(ev, { t, reset: !!reset });
   }
 
   /* 미션·점수 안내 화면 동안: 다음 레벨 근음으로 8분음표 베이스 + 차오르는 「쉬이익」 (음악이 끊기지 않게) */
@@ -273,6 +332,7 @@ const Game = (() => {
     if ((timing || mode === 'hold' || mode === 'alt' || mode === 'aim') && S.lv.taps >= level().taps && performance.now() >= S.lv.holdUntil) { clear(true); return; }
     if (t >= limit) { View.renderTime(0, limit); clear(false); return; }
     View.renderTime(limit - t, limit);
+    scheduleMusic(false);                       // 음악을 ahead초 앞까지 이어 예약
     if (timing) rhythmFrame(t);
     else if (mode === 'hold') holdFrame();
     else if (mode === 'alt') altFrame();
@@ -313,7 +373,7 @@ const Game = (() => {
     let value = critical ? C.CRITICAL.tapValue : 1;
     let rushUp = false;
     if (lv.mode === 'mash') {
-      const M = C.MASH[lv.chart];
+      const M = S.lv.chart;                                // 이 판 전용(러시 기준이 판마다 조금 다름)
       const input = pos ? (pos.touch ? 'touch' : 'mouse') : 'key';
       const rush = M.rush.filter(r => run.combo >= r.combo).pop();
       const prevRush = M.rush.filter(r => run.combo - 1 >= r.combo).pop();
@@ -620,7 +680,7 @@ const Game = (() => {
   }
 
   /* 소리를 판 도중에 다시 켰을 때: 지금 레벨 음악을 지금 시각부터 다시 예약(박자 기준이 elapsed()라 같은 격자) */
-  function soundOn() { if (S.phase === 'play') scheduleMusic(); }
+  function soundOn() { if (S.phase === 'play') scheduleMusic(true); }
 
   function quit() {
     if (!S.run) return home();
