@@ -265,6 +265,9 @@ const View = (() => {
 
   /* ---------- 공통 ---------- */
   function show(screen) {
+    if ($('app').dataset.screen === 'result' && screen !== 'result') {   // 결과 화면을 떠나면 남은 축하 곡·숫자 올리기를 멈춤
+      cancelAnimationFrame(countRaf); clearTimeout(stampTimer); Sound.stopAll();
+    }
     $('app').dataset.screen = screen;
     closeSheets();
   }
@@ -719,6 +722,7 @@ const View = (() => {
       $('koWord').textContent = d.done ? T.ko : T.partial.replace('{n}', d.percent);
       $('koSub').textContent = d.done ? T.koSub.replace('{target}', d.target || T.koDefault) : T.partialSub;
       if (d.done) { burst(C.LOOK.burst.done); Sound.impact('ko'); }
+      else Sound.impact('partial');                 // 다 못 다진 판도 끝맺는 소리
     }
     if (panel === 'mission') {
       const lv = d.level;
@@ -757,7 +761,7 @@ const View = (() => {
   /* ---------- ⑥ 결과 ---------- */
   function renderResult(d) {
     setGfx(document.querySelector('#s-result .chef .gfx'), 'mascot-happy');
-    $('resScore').textContent = d.score.toLocaleString('ko-KR');
+    countUp(d.score, d.relief >= 100);
     $('resMeta').textContent = d.metaText;
     $('resTarget').textContent = d.targetLine;     // 「오늘의 상사, 다진 마늘이 됐어요」
     $('resTarget').hidden = !d.targetLine;
@@ -772,6 +776,30 @@ const View = (() => {
     $('resActions').classList.toggle('no-board', !d.hasBoard);
     $('resLeft').textContent = playsText(d.plays);
     $('resultCard').querySelector('.scroll').scrollTop = 0;
+  }
+
+  /* 결과 점수: 0부터 올라가며 「따라락」 → 다 오르면 「쾅」 + 축하 곡 (config.js ENDING) */
+  let countRaf = 0, stampTimer = 0;
+  function countUp(score, win) {
+    const E = C.ENDING, F = E.fanfare, el = $('resScore'), dur = E.countSeconds;
+    cancelAnimationFrame(countRaf); clearTimeout(stampTimer);
+    el.classList.remove('stamp');
+    const t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / (dur * 1000));
+      el.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString('ko-KR');   // 처음 빠르고 끝에서 느려짐
+      if (k < 1) countRaf = requestAnimationFrame(step);
+    };
+    el.textContent = '0';
+    countRaf = requestAnimationFrame(step);
+    stampTimer = setTimeout(() => { el.textContent = score.toLocaleString('ko-KR'); restartClass(el, 'stamp'); }, dur * 1000);
+    const ev = [], n = Math.round(dur / E.tickSeconds);
+    for (let i = 0; i < n; i++) ev.push({ at: i * E.tickSeconds, voice: 'tick', vol: E.volume.tick, freq: E.tickRoot * Math.pow(2, E.rise * i / n / 12) });
+    C.IMPACT.stamp.forEach(([v, vol]) => ev.push({ at: dur, voice: v, vol }));
+    const notes = win ? F.win : F.soft;
+    notes.forEach((st, i) => { if (st != null) ev.push({ at: dur + i * F.step, voice: 'fan', vol: E.volume.fan, freq: F.root * Math.pow(2, st / 12) }); });
+    ev.push({ at: dur, voice: 'pad', vol: E.volume.pad, freq: F.root / 4, len: notes.length * F.step });
+    Sound.schedule(ev);
   }
 
   function renderRank(d) {
@@ -855,6 +883,7 @@ const View = (() => {
     on('startBtn', () => G.start());
     // 어떤 누름·키 입력이든 사용자 동작 안에서 오디오 장치를 깨움(사파리 잠금 해제). 깬 뒤엔 거의 비용 없음
     ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => Sound.wake(), { capture: true }));
+    document.addEventListener('click', e => { if (e.target.closest('button')) Sound.hit('ui', C.ENDING.volume.ui); }, { capture: true });   // 버튼 「톡」
     on('homeBoard', () => G.openBoard());
     on('homeHistory', () => G.openHistory());
     on('resetPlays', () => G.resetPlays());

@@ -33,7 +33,7 @@ try {
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
     // 작업 6: 예약된 소리를 셈 — 오디오 노드의 start(when)을 감쌈
-    Object.assign(T, { notRunning: 0, pending: new Set(), starts: 0, sched: {}, koStarts: 0, gridAfter: 0, offGrid: 0, maxErr: 0, paused: false, afterResume: false });
+    Object.assign(T, { resultStarts: 0, notRunning: 0, pending: new Set(), starts: 0, sched: {}, koStarts: 0, gridAfter: 0, offGrid: 0, maxErr: 0, paused: false, afterResume: false });
     const st = AudioScheduledSourceNode.prototype.start;
     AudioScheduledSourceNode.prototype.start = function (when) {
       try {
@@ -43,6 +43,7 @@ try {
         if (S.phase === 'play' && ctx.state !== 'running' && T.afterResume && w > ctx.currentTime + 0.05) T.notRunning++;   // 깨어나기 전에 미리 예약하면 박자가 밀림
         T.pending.add(this); this.addEventListener('ended', () => T.pending.delete(this));
         if (S.phase === 'ko') T.koStarts++;
+        if (S.phase === 'result') T.resultStarts++;
         if (S.phase === 'play' && w > ctx.currentTime + 0.05) {
           const key = CONFIG.LEVELS[S.run.index].key;
           T.sched[key] = (T.sched[key] || 0) + 1;
@@ -160,7 +161,7 @@ try {
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
     const soundReq = performance.getEntriesByType('resource').filter(e => /assets\/sounds\//.test(e.name)).length;
-    return { notRunning: T.notRunning, pendingAfterMute: T.pendingAfterMute, musicAfterUnmute: T.musicAfterUnmute, maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 1e6) / 1e6, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    return { resultStarts: T.resultStarts, notRunning: T.notRunning, pendingAfterMute: T.pendingAfterMute, musicAfterUnmute: T.musicAfterUnmute, maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 1e6) / 1e6, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -209,6 +210,8 @@ if (result) {
     const noMusic = want.filter(k => !(result.sched[k] > 0));
     if (noMusic.length) fails.push('음악 예약이 없는 레벨 ' + noMusic.join(','));
     if (full && !(result.koStarts > 0)) fails.push('K.O. 소리 없음');
+    if (!(result.resultStarts > 0)) fails.push('결과 화면 소리 없음');
+    if (OPTS.nearly && !(result.koStarts > 0)) fails.push('다 못 다진 판 끝 소리 없음');
   }
   if (OPTS.pause && result.notRunning !== 0) fails.push('오디오가 깨어나기 전에 예약한 소리 ' + result.notRunning + '개(박자 밀림)');
   if (OPTS.mute && result.pendingAfterMute !== 0) fails.push('소리를 껐는데 남은 소리 ' + result.pendingAfterMute + '개');

@@ -86,7 +86,12 @@ const CONFIG = {
       pad:   { type: 'note',  wave: 'sawtooth', lowpass: 700, attack: 0.3, fifth: true, seconds: 2 },  // 마디 내내 깔리는 바탕음(길이는 한 마디로 덮어씀)
       alarm: { type: 'tone',  wave: 'square', from: 880, to: 1320, seconds: 0.16 },     // 막판 경보 「삐용」
       crash: { type: 'noise', filter: 'highpass', freq: 4000, seconds: 0.9 },           // 막판 진입 「촤아」
-      riser: { type: 'noise', filter: 'bandpass', q: 2, sweep: [300, 5000], attack: 0.9, seconds: 1.8 }  // 안내 화면 동안 차오르는 「쉬이익」
+      riser: { type: 'noise', filter: 'bandpass', q: 2, sweep: [300, 5000], attack: 0.9, seconds: 1.8 },  // 안내 화면 동안 차오르는 「쉬이익」
+      // 판이 끝난 뒤 (ENDING)
+      sad:   { type: 'tone',  wave: 'sawtooth', lowpass: 1400, from: 330, to: 196, seconds: 0.9 },  // 다 못 다진 판 「뿌우우」
+      tick:  { type: 'note',  wave: 'square', lowpass: 4000, seconds: 0.035 },          // 점수 올라가는 「따라락」(높이는 ENDING이 정함)
+      fan:   { type: 'note',  wave: 'square', lowpass: 3200, seconds: 0.24 },           // 결과 축하 곡
+      ui:    { type: 'tone',  wave: 'triangle', from: 900, to: 1250, seconds: 0.05 }    // 버튼 「톡」
     },
     volume: {                    // 소리 크기
       kick: 0.22, accent: 0.34, click: 0.18, hat: 0.07, ratchet: 0.25,
@@ -115,7 +120,26 @@ const CONFIG = {
     alt:     [['slap', 0.1]],
     stab:    [['slap', 0.14]],
     rush:    [['rushIn', 0.16]],
-    ko:      [['ko', 0.42], ['boom', 0.6]]
+    ko:      [['ko', 0.42], ['boom', 0.6]],
+    partial: [['sad', 0.14], ['boom', 0.3]],          // 「○○% 다짐」 — 다 못 다진 판도 끝맺는 소리
+    stamp:   [['boom', 0.5], ['slap', 0.26]]           // 결과 점수가 다 올라간 순간 「쾅」
+  },
+
+  /* ---------- 판이 끝난 뒤 소리 (2026-11-28) ----------
+   * 결과 화면: 점수가 0부터 countSeconds 동안 올라가며 tick마다 「따라락」(높이가 rise반음까지 오름) →
+   * 다 오르면 「쾅」(IMPACT.stamp) + 축하 곡. 화를 다 풀었으면(K.O.) win, 아니면 soft.
+   * 곡: root(Hz)에서 반음 수, null = 쉼, 한 칸 step초. 모든 버튼 누름에 「톡」(ui). */
+  ENDING: {
+    countSeconds: 1.1,
+    tickSeconds: 0.07,
+    rise: 12,
+    tickRoot: 880,
+    fanfare: {
+      root: 523, step: 0.11,
+      win:  [0, 4, 7, 12, null, 7, 12, 16, 16, null, null, null],
+      soft: [7, 4, 5, 2, 4, null, 0, null]
+    },
+    volume: { tick: 0.05, fan: 0.09, pad: 0.05, ui: 0.06 }
   },
 
   /* ---------- 레벨별 배경 음악 (작업 6 → 2026-11-28 긴박감 개편) ----------
