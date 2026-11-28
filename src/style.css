@@ -605,21 +605,20 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   padding: 0;
   background: linear-gradient(180deg, var(--night-1) 0%, var(--night-2) 48%, var(--bg) 48.1%);
 }
-.window {
+.window {   /* 굵은 외곽선 창틀 + 창밖 도시 불빛 (그래픽 점검 4차) */
   position: absolute; left: 50%; top: calc(var(--safe-top) + 22px);
   width: 62%; height: 120px; transform: translateX(-50%);
   border-radius: 18px 18px 6px 6px;
-  border: 6px solid rgba(255,255,255,.14);
+  border: 5px solid var(--outline); box-shadow: 4px 4px 0 var(--outline);
   background:
-    linear-gradient(90deg, transparent calc(50% - 3px), rgba(255,255,255,.14) calc(50% - 3px), rgba(255,255,255,.14) calc(50% + 3px), transparent calc(50% + 3px)),
-    radial-gradient(circle at 20% 30%, rgba(255,255,255,.7) 1px, transparent 2px),
-    radial-gradient(circle at 70% 60%, rgba(255,255,255,.6) 1px, transparent 2px),
-    radial-gradient(circle at 40% 80%, rgba(255,255,255,.5) 1px, transparent 2px);
+    linear-gradient(90deg, transparent calc(50% - 3px), var(--outline) calc(50% - 3px), var(--outline) calc(50% + 3px), transparent calc(50% + 3px)),
+    url("assets/images/window-city.svg") center bottom / cover no-repeat,
+    #2E2A5C;
 }
 .moon {
   position: absolute; top: calc(var(--safe-top) + 40px); left: 58%;
   width: 40px; height: 40px; border-radius: 50%;
-  background: #FFF3C4; box-shadow: 0 0 24px rgba(255,243,196,.7);
+  background: #FFF3C4; border: 3px solid var(--outline); box-shadow: 0 0 24px rgba(255,243,196,.7);
 }
 .chef { position: relative; z-index: 0; width: 96px; aspect-ratio: 200 / 230; margin-top: calc(var(--safe-top) + 92px); margin-bottom: -26px; }
 .chef .gfx { width: 100%; height: 100%; animation: float 2.8s ease-in-out infinite; }

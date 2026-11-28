@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="168" rx="122" ry="24" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="160" rx="122" ry="26" fill="#FFFFFF" stroke-width="5"/>
+<!-- 뚝배기 -->
+<path d="M62 92 C62 150 96 172 150 172 C204 172 238 150 238 92 Z" fill="#4A3426" stroke-width="5"/>
+<path d="M78 120 C96 132 204 132 222 120" fill="none" stroke="#6B4C38" stroke-width="4"/>
+<ellipse cx="150" cy="92" rx="90" ry="24" fill="#3A2A1E" stroke-width="5"/>
+<!-- 빨간 국물 -->
+<ellipse cx="150" cy="94" rx="78" ry="18" fill="#E2482A" stroke-width="3"/>
+<!-- 뼈·감자·깻잎·파 -->
+<path d="M100 88 C96 74 112 70 116 80 L150 78 C154 68 170 70 166 84 C172 92 158 100 150 92 L118 94 C114 104 98 100 100 88 Z" fill="#FFF1DC" stroke-width="3.5"/>
+<ellipse cx="190" cy="90" rx="20" ry="12" fill="#F4C55C" stroke-width="3.5"/>
+<path d="M162 100 C170 88 186 92 182 104 C176 110 164 108 162 100 Z" fill="#4E9A35" stroke-width="3"/>
+<g fill="#7CC350" stroke-width="2.5"><rect x="126" y="98" width="12" height="7" rx="3"/><rect x="204" y="98" width="12" height="7" rx="3"/><rect x="96" y="100" width="10" height="6" rx="3"/></g>
+<!-- 김 -->
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><path d="M118 56 C108 44 128 36 118 22"/><path d="M152 52 C142 40 162 32 152 16"/><path d="M186 56 C176 44 196 36 186 22"/></g>
+<g fill="none" stroke-width="2"><path d="M118 56 C108 44 128 36 118 22"/><path d="M152 52 C142 40 162 32 152 16"/><path d="M186 56 C176 44 196 36 186 22"/></g>
+</svg>

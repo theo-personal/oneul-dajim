@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="164" rx="122" ry="26" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="156" rx="122" ry="28" fill="#FFFFFF" stroke-width="5"/>
+<ellipse cx="150" cy="152" rx="94" ry="17" fill="#F1E9DC" stroke-width="3"/>
+<!-- 통닭 몸통 -->
+<path d="M84 128 C70 96 96 58 146 56 C198 54 228 88 216 124 C206 150 100 154 84 128 Z" fill="#E08A2E" stroke-width="5"/>
+<path d="M104 86 C124 70 168 68 190 80" fill="none" stroke="#FFC46B" stroke-width="7"/>
+<!-- 다리 -->
+<path d="M190 118 C206 100 232 104 236 120 C240 138 218 144 204 136 Z" fill="#D07A24" stroke-width="5"/>
+<path d="M234 118 L256 110 M236 126 L258 128" stroke-width="5"/>
+<circle cx="260" cy="108" r="6" fill="#FFF6E6" stroke-width="3.5"/><circle cx="262" cy="129" r="6" fill="#FFF6E6" stroke-width="3.5"/>
+<!-- 날개 -->
+<path d="M100 112 C88 94 104 84 118 96 C126 106 116 122 100 112 Z" fill="#C96F1E" stroke-width="4"/>
+<!-- 통마늘 -->
+<g stroke-width="3.5"><path d="M70 150 C58 148 58 128 70 124 C74 116 82 116 84 124 C96 128 94 148 82 150 Z" fill="#FFF8EC"/><path d="M76 118 L77 112" /><path d="M224 152 C214 150 214 134 224 130 C228 124 234 124 236 130 C246 134 244 150 234 152 Z" fill="#FFF8EC"/></g>
+<!-- 윤기 반짝 -->
+<path d="M150 66 L153 74 L161 77 L153 80 L150 88 L147 80 L139 77 L147 74 Z" fill="#FFFFFF" stroke-width="2.5"/>
+<!-- 김 -->
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+<g fill="none" stroke-width="2"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="164" rx="122" ry="26" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="156" rx="122" ry="28" fill="#FFFFFF" stroke-width="5"/>
+<ellipse cx="150" cy="152" rx="94" ry="17" fill="#F1E9DC" stroke-width="3"/>
+<!-- 빨간 소스 -->
+<path d="M70 140 C62 110 98 86 150 86 C202 86 238 110 230 140 C210 156 90 156 70 140 Z" fill="#E2482A" stroke-width="5"/>
+<!-- 떡 -->
+<g fill="#FFF4E4" stroke-width="3.5"><rect x="88" y="104" width="44" height="16" rx="8" transform="rotate(-14 110 112)"/><rect x="136" y="96" width="46" height="16" rx="8" transform="rotate(10 159 104)"/><rect x="168" y="118" width="44" height="16" rx="8" transform="rotate(-8 190 126)"/><rect x="112" y="124" width="44" height="16" rx="8" transform="rotate(6 134 132)"/></g>
+<g fill="#E2482A" stroke="none" opacity=".55"><rect x="92" y="110" width="36" height="5" rx="2.5" transform="rotate(-14 110 112)"/><rect x="140" y="102" width="38" height="5" rx="2.5" transform="rotate(10 159 104)"/></g>
+<!-- 어묵·삶은 달걀·통마늘(폭탄) -->
+<path d="M190 96 L224 102 L220 112 L186 106 Z" fill="#F4C27A" stroke-width="3"/>
+<ellipse cx="96" cy="132" rx="14" ry="11" fill="#FFFFFF" stroke-width="3.5"/><circle cx="96" cy="132" r="6" fill="#FFC93C" stroke-width="2.5"/>
+<g fill="#FFF8EC" stroke-width="3"><ellipse cx="160" cy="138" rx="9" ry="7"/><ellipse cx="208" cy="134" rx="9" ry="7"/></g>
+<g fill="#7CC350" stroke-width="2.5"><rect x="128" y="112" width="12" height="7" rx="3"/><rect x="176" y="112" width="10" height="6" rx="3"/></g>
+<!-- 폭탄 불꽃 -->
+<path d="M246 50 L252 62 L266 60 L256 70 L264 82 L250 78 L244 90 L240 76 L226 76 L236 66 L230 54 L242 60 Z" fill="#FFE14D" stroke-width="3"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+<g fill="none" stroke-width="2"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+</svg>

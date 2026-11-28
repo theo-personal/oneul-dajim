@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="168" rx="122" ry="24" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="160" rx="122" ry="26" fill="#FFFFFF" stroke-width="5"/>
+<path d="M62 92 C62 150 96 172 150 172 C204 172 238 150 238 92 Z" fill="#4A3426" stroke-width="5"/>
+<path d="M78 120 C96 132 204 132 222 120" fill="none" stroke="#6B4C38" stroke-width="4"/>
+<ellipse cx="150" cy="92" rx="90" ry="24" fill="#3A2A1E" stroke-width="5"/>
+<ellipse cx="150" cy="94" rx="78" ry="18" fill="#F7EBC8" stroke-width="3"/>
+<!-- 영계 -->
+<path d="M104 96 C98 74 124 62 150 62 C178 62 202 74 196 96 C184 108 116 108 104 96 Z" fill="#FBE2B4" stroke-width="4"/>
+<path d="M188 86 C204 78 214 88 206 98" fill="#F6D29A" stroke-width="3.5"/><path d="M112 86 C96 78 86 88 94 98" fill="#F6D29A" stroke-width="3.5"/>
+<!-- 대추·인삼·통마늘·파 -->
+<g stroke-width="3"><ellipse cx="128" cy="76" rx="7" ry="9" fill="#B8331F"/><path d="M162 70 C170 60 186 62 182 74 C176 84 160 80 162 70 Z" fill="#F0D7A0"/>
+<ellipse cx="96" cy="100" rx="8" ry="6" fill="#FFF8EC"/><ellipse cx="206" cy="100" rx="8" ry="6" fill="#FFF8EC"/></g>
+<g fill="#7CC350" stroke-width="2.5"><rect x="140" y="100" width="12" height="7" rx="3"/><rect x="172" y="98" width="10" height="6" rx="3"/></g>
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+<g fill="none" stroke-width="2"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+</svg>

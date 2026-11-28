@@ -494,7 +494,9 @@ const CONFIG = {
       'tool-hand-mixer', 'tool-hand-mixer-back', 'tool-hand-mixer-front',
       'tool-mortar', 'tool-mortar-back', 'tool-mortar-front',
       'tool-knife', 'tool-fist', 'tool-fork', 'tool-board',
-      'mascot-idle', 'mascot-happy', 'mascot-sleep'
+      'mascot-idle', 'mascot-happy', 'mascot-sleep',
+      'menu-toast', 'menu-gamjatang', 'menu-friedrice', 'menu-pasta', 'menu-gambas', 'menu-kimchi',   // 메뉴 10종 (그래픽 점검 4차, 2026-11-29)
+      'menu-samgyetang', 'menu-tteokbokki', 'menu-bossam', 'menu-chicken'
     ],
     // 같은 그림을 여러 이름이 함께 쓸 때: 이름 → 실제 파일 이름 (칼·주먹·포크 레벨의 도마)
     aliases: { 'tool-knife-back': 'tool-board', 'tool-fist-back': 'tool-board', 'tool-fork-back': 'tool-board' },

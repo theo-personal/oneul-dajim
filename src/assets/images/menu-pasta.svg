@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="164" rx="122" ry="26" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="156" rx="122" ry="28" fill="#FFFFFF" stroke-width="5"/>
+<ellipse cx="150" cy="152" rx="94" ry="17" fill="#F1E9DC" stroke-width="3"/>
+<!-- 면 더미 -->
+<path d="M78 140 C70 112 100 84 150 82 C200 80 232 110 222 140 C200 156 100 156 78 140 Z" fill="#F6D68A" stroke-width="5"/>
+<g fill="none" stroke="#D9A94A" stroke-width="3"><path d="M96 130 C110 100 140 120 150 98 C160 120 190 100 204 130"/><path d="M104 140 C124 116 150 136 170 112 C182 128 200 120 212 136"/><path d="M90 118 C108 104 128 112 136 96"/></g>
+<!-- 마늘 슬라이스·고추·파슬리 -->
+<g fill="#FFF8EC" stroke-width="3"><ellipse cx="122" cy="104" rx="9" ry="6"/><ellipse cx="176" cy="96" rx="9" ry="6"/><ellipse cx="196" cy="120" rx="9" ry="6"/><ellipse cx="140" cy="128" rx="9" ry="6"/></g>
+<g fill="#E2482A" stroke-width="2.5"><rect x="156" y="110" width="12" height="6" rx="3"/><rect x="104" y="120" width="10" height="5" rx="2.5"/></g>
+<g fill="#5DA83A" stroke="none"><circle cx="150" cy="100" r="3"/><circle cx="186" cy="110" r="3"/><circle cx="128" cy="116" r="3"/><circle cx="166" cy="132" r="3"/></g>
+<!-- 포크 -->
+<path d="M222 40 L196 100" stroke-width="7"/><path d="M222 40 L196 100" stroke="#C9CED6" stroke-width="3"/>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<!-- 공통 접시: 딱딱한 그림자 + 흰 접시 + 안쪽 테 -->
+<ellipse cx="156" cy="164" rx="122" ry="26" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="156" rx="122" ry="28" fill="#FFFFFF" stroke-width="5"/>
+<ellipse cx="150" cy="152" rx="94" ry="17" fill="#F1E9DC" stroke-width="3"/>
+<!-- 뒤 식빵 -->
+<g transform="rotate(-9 120 104)">
+<path d="M62 150 V88 C62 56 90 44 120 44 C150 44 178 56 178 88 V150 Z" fill="#C98A45" stroke-width="5"/>
+<path d="M74 144 V92 C74 68 96 58 120 58 C144 58 166 68 166 92 V144 Z" fill="#F7D99B" stroke-width="3"/>
+</g>
+<!-- 앞 식빵 + 마늘 버터 -->
+<g transform="rotate(7 190 114)">
+<path d="M126 158 V96 C126 66 150 54 182 54 C214 54 238 66 238 96 V158 Z" fill="#D2924A" stroke-width="5"/>
+<path d="M138 152 V100 C138 78 158 68 182 68 C206 68 226 78 226 100 V152 Z" fill="#FBE3A8" stroke-width="3"/>
+<path d="M146 104 C156 86 208 84 218 104 C222 116 214 124 206 120 C196 132 170 130 160 122 C150 126 142 116 146 104 Z" fill="#FFD84A" stroke-width="3"/>
+<g fill="#FFFBEA" stroke-width="2"><circle cx="164" cy="106" r="4"/><circle cx="184" cy="98" r="4"/><circle cx="200" cy="110" r="4"/></g>
+<g fill="#5DA83A" stroke="none"><circle cx="174" cy="114" r="2.6"/><circle cx="192" cy="118" r="2.6"/><circle cx="206" cy="100" r="2.6"/><circle cx="158" cy="96" r="2.4"/></g>
+</g>
+<!-- 반짝 -->
+<path d="M250 40 L254 52 L266 56 L254 60 L250 72 L246 60 L234 56 L246 52 Z" fill="#FFE14D" stroke-width="3"/>
+</svg>

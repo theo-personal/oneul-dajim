@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="164" rx="122" ry="26" fill="#1C1410" stroke="none"/>
+<ellipse cx="150" cy="156" rx="122" ry="28" fill="#FFFFFF" stroke-width="5"/>
+<ellipse cx="150" cy="152" rx="94" ry="17" fill="#F1E9DC" stroke-width="3"/>
+<!-- 볶음밥 산 -->
+<path d="M74 142 C70 100 108 72 150 72 C192 72 230 100 226 142 C200 156 100 156 74 142 Z" fill="#F8DB8E" stroke-width="5"/>
+<g fill="#FFF6DA" stroke="#D9A94A" stroke-width="1.5"><ellipse cx="110" cy="112" rx="5" ry="3"/><ellipse cx="132" cy="96" rx="5" ry="3"/><ellipse cx="168" cy="92" rx="5" ry="3"/><ellipse cx="196" cy="114" rx="5" ry="3"/><ellipse cx="150" cy="126" rx="5" ry="3"/><ellipse cx="120" cy="134" rx="5" ry="3"/><ellipse cx="182" cy="134" rx="5" ry="3"/></g>
+<!-- 당근·파·완두·마늘 칩 -->
+<g fill="#F2853A" stroke-width="2.5"><rect x="140" y="104" width="9" height="9" rx="2"/><rect x="104" y="124" width="9" height="9" rx="2"/><rect x="190" y="124" width="9" height="9" rx="2"/></g>
+<g fill="#5DA83A" stroke-width="2.5"><circle cx="160" cy="114" r="5"/><circle cx="124" cy="112" r="5"/><circle cx="176" cy="102" r="5"/></g>
+<g fill="#F6C66A" stroke-width="2.5"><ellipse cx="146" cy="84" rx="8" ry="5"/><ellipse cx="200" cy="100" rx="8" ry="5"/><ellipse cx="96" cy="108" rx="8" ry="5"/></g>
+<!-- 숟가락 -->
+<path d="M232 128 L262 70" stroke-width="7"/><path d="M232 128 L262 70" stroke="#C9CED6" stroke-width="3"/>
+<ellipse cx="226" cy="138" rx="12" ry="9" fill="#DDE1E7" stroke-width="3.5" transform="rotate(-28 226 138)"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+<g fill="none" stroke-width="2"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+</svg>

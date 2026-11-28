@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200" stroke="#1C1410" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="166" rx="126" ry="24" fill="#1C1410" stroke="none"/>
+<!-- 나무 도마 접시 -->
+<rect x="28" y="120" width="244" height="40" rx="18" fill="#C98A45" stroke-width="5"/>
+<path d="M44 140 H256" fill="none" stroke="#A86E33" stroke-width="3"/>
+<!-- 상추 -->
+<path d="M44 126 C36 96 70 82 92 96 C108 80 136 92 126 116 C112 132 60 138 44 126 Z" fill="#7CC350" stroke-width="4"/>
+<path d="M56 118 C72 104 96 104 110 112" fill="none" stroke="#4E9A35" stroke-width="3"/>
+<!-- 수육 여러 장 -->
+<g stroke-width="3.5"><path d="M120 128 L150 84 L168 92 L140 134 Z" fill="#F5D6C6"/><path d="M146 130 L176 86 L194 94 L166 136 Z" fill="#F5D6C6"/><path d="M172 132 L202 88 L220 96 L192 138 Z" fill="#F5D6C6"/></g>
+<g fill="none" stroke="#8B5A44" stroke-width="5"><path d="M150 84 L168 92"/><path d="M176 86 L194 94"/><path d="M202 88 L220 96"/></g>
+<!-- 김치무침·통마늘 -->
+<path d="M222 132 C226 112 252 108 260 124 C262 136 236 142 222 132 Z" fill="#E2482A" stroke-width="3.5"/>
+<g fill="#FFF8EC" stroke-width="3"><ellipse cx="80" cy="140" rx="9" ry="7"/><ellipse cx="102" cy="142" rx="9" ry="7"/><ellipse cx="244" cy="146" rx="8" ry="6"/></g>
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+<g fill="none" stroke-width="2"><path d="M128 44 C118 32 138 24 128 10"/><path d="M172 44 C162 32 182 24 172 10"/></g>
+</svg>
