@@ -358,8 +358,14 @@ const CONFIG = {
     // 실제로 넣은 그림 파일 이름만 적는다. 여기 없는 이름은 요청하지 않고 바로 임시 그래픽을 씀
     // (없는 파일을 찾느라 실패 요청 약 78개가 나던 것을 없앰 — 설계 9-2). 파일을 넣으면 여기에도 추가
     available: [
-      'garlic-stage0', 'garlic-stage1', 'garlic-stage2', 'garlic-stage3', 'garlic-stage4'
+      'garlic-stage0', 'garlic-stage1', 'garlic-stage2', 'garlic-stage3', 'garlic-stage4',
+      'tool-auto-mixer', 'tool-auto-mixer-back', 'tool-auto-mixer-front',
+      'tool-hand-mixer', 'tool-hand-mixer-back', 'tool-hand-mixer-front',
+      'tool-mortar', 'tool-mortar-back', 'tool-mortar-front',
+      'tool-knife', 'tool-fist', 'tool-fork', 'tool-board'
     ],
+    // 같은 그림을 여러 이름이 함께 쓸 때: 이름 → 실제 파일 이름 (칼·주먹·포크 레벨의 도마)
+    aliases: { 'tool-knife-back': 'tool-board', 'tool-fist-back': 'tool-board', 'tool-fork-back': 'tool-board' },
     // 임시 그래픽도 없으면 이름 글자(예: "포크")를 띄움
     fallbackToText: true
   }

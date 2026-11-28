@@ -38,12 +38,13 @@ const View = (() => {
   function probe(name) {
     if (name in found) return Promise.resolve(found[name]);
     if (probing[name]) return probing[name];
-    if (!C.ASSETS.available.includes(name)) { found[name] = false; return Promise.resolve(false); }  // 없는 파일은 요청하지 않음
+    const file = C.ASSETS.aliases[name] || name;
+    if (!C.ASSETS.available.includes(file)) { found[name] = false; return Promise.resolve(false); }  // 없는 파일은 요청하지 않음
     const exts = C.ASSETS.extensions.slice();
     probing[name] = new Promise(resolve => {
       const next = () => {
         if (!exts.length) { found[name] = false; return resolve(false); }
-        const src = C.ASSETS.imageDir + name + '.' + exts.shift();
+        const src = C.ASSETS.imageDir + file + '.' + exts.shift();
         const img = new Image();
         img.onload = () => { found[name] = src; resolve(src); };
         img.onerror = next;

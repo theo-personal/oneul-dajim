@@ -22,7 +22,7 @@ try {
   await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
 
   await page.evaluate(o => {
-    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null, maxStains: 0, garlicImg: false, juice: 0 };
+    const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null, maxStains: 0, garlicImg: false, juice: 0, toolImg: {} };
     addEventListener('error', e => T.errors.push(String(e.message)));
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
@@ -47,6 +47,9 @@ try {
           T.juice = Math.max(T.juice, document.querySelectorAll('.juice').length);
           const gi = document.querySelector('#target img');
           if (gi && /garlic-stage\d\.svg$/.test(gi.src)) T.garlicImg = true;
+          const ti = document.querySelector('#stage .layer.tool img'), bi = document.querySelector('#stage .layer.base img');
+          const key = CONFIG.LEVELS[S.run.index].key;
+          if (ti && /tool-[a-z-]+\.svg$/.test(ti.src) && bi) T.toolImg[key] = true;
         }
         const kb = document.getElementById('koBar');
         if (kb && ph === 'play') { const v = kb.style.getPropertyValue('--p'); if (T.koLast !== null && v !== T.koLast) T.koMoves++; T.koLast = v; }
@@ -55,7 +58,7 @@ try {
         if (ph === 'pick') G.pickTarget('상사');
         else if (ph === 'mission' || ph === 'score') { if (now - lastTap > 700) { lastTap = now; G.tap(now); } }
         else if (ph === 'result' || ph === 'end') {
-          T.cleared = S.run.cleared; T.angerEnd = S.run.anger; T.resultRelief = S.record ? S.record.relief : null; T.motionAttr = document.getElementById('app').dataset.motion || null;
+          T.crits = S.run.crits; T.cleared = S.run.cleared; T.angerEnd = S.run.anger; T.resultRelief = S.record ? S.record.relief : null; T.motionAttr = document.getElementById('app').dataset.motion || null;
           T.done = true; return;
         } else if (ph === 'play') {
           const L = S.lv, lv = CONFIG.LEVELS[S.run.index];
@@ -64,13 +67,15 @@ try {
             const cs = getComputedStyle(document.getElementById('s-play'));
             T.levels.push({ key: lv.key, bg1: cs.getPropertyValue('--bg1').trim(), stainsAtStart: document.querySelectorAll('.stain').length });
           }
+          T.levels[T.levels.length - 1].taps = L.taps + '/' + lv.taps;
           const lazy = o.lazy && S.run.index === CONFIG.LEVELS.length - 1 && L.taps >= lv.taps / 2;
           if (lazy) T.lazyLevel = lv.key;
           if (!lazy) {
             const t = L.elapsedBefore + (now - L.startedAt) / 1000;
             if (lv.mode === 'timing') {
               const k = L.nextBeat, n = L.notes[k];
-              if (n !== undefined && k !== lastNote && Math.abs(t - n) < 0.012) { lastNote = k; G.tap(now); }
+              // 박자 시각을 지난 첫 화면에서 친다(±12ms 화면 한 장만 기다리면 끊긴 화면 하나에 박자를 통째로 놓침)
+              if (n !== undefined && k !== lastNote && t >= n - 0.004) { lastNote = k; G.tap(now); }
             } else if (lv.mode === 'hold') {
               if (L.holdStart === null) { if (now - lastTap > 120) { lastTap = now; G.tap(now); } }
               else if ((now - L.holdStart) / 1000 / L.chart.fillSeconds >= 0.75) G.release(now);
@@ -93,7 +98,7 @@ try {
     const T = window.__T;
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
-    return { imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    return { crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -101,6 +106,7 @@ try {
 }
 await task.finish({ keep: [] });
 
+const CONFIG_KEYS = ['auto-mixer', 'hand-mixer', 'mortar', 'knife', 'fist', 'fork'];
 /* ---------- 조건 (작업이 진행되며 늘어남) ---------- */
 if (result) {
   const full = !OPTS.lv && !OPTS.lazy;
@@ -124,6 +130,10 @@ if (result) {
   if (result.juice < 1) fails.push('즙 방울이 안 보임');
   if (result.maxStains < 1) fails.push('즙 얼룩이 안 쌓임');
   if (result.levels.slice(1).some(l => l.stainsAtStart !== 0)) fails.push('다음 레벨 시작에 얼룩이 남음 ' + JSON.stringify(result.levels.map(l => l.stainsAtStart)));
+  // 작업 4: 레벨마다 도구 그림 파일(뒤판 포함)이 보임 — 글자·임시 그림 대체 아님
+  const want = OPTS.lv ? [CONFIG_KEYS[OPTS.lv - 1]] : CONFIG_KEYS;
+  const noTool = want.filter(k => !result.toolImg.includes(k));
+  if (noTool.length) fails.push('도구 그림 파일이 안 보이는 레벨 ' + noTool.join(','));
   if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
 console.log(JSON.stringify(result));
