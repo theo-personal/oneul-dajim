@@ -72,7 +72,17 @@ const CONFIG = {
       thump: { type: 'tone',  from: 110, to: 38,  seconds: 0.28, noise: 0.5 },  // 절구 「쿵」(묵직한 저음 + 잡음)
       ratchet: { type: 'noise', filter: 'bandpass', freq: 1300, q: 3, seconds: 0.045 },  // 수동 믹서 「드륵」
       stab:  { type: 'noise', filter: 'bandpass', freq: 3600, q: 2, seconds: 0.05 },     // 포크 「콕」
-      miss:  { type: 'tone',  from: 320, to: 260, seconds: 0.05 }
+      miss:  { type: 'tone',  from: 320, to: 260, seconds: 0.05 },
+      // 겹친 타격음·강조음 (설계 5-7, 작업 6) — IMPACT가 겹쳐 씀
+      boom:  { type: 'tone',  from: 95, to: 36, seconds: 0.24 },                         // 저음 「쿵」
+      slap:  { type: 'noise', filter: 'highpass', freq: 1800, seconds: 0.07 },          // 찰싹
+      ding:  { type: 'tone',  wave: 'triangle', from: 1320, to: 1290, seconds: 0.45 },  // 완벽 「징」
+      rushIn: { type: 'tone', wave: 'square', from: 330, to: 1320, seconds: 0.3 },      // 러시 진입 「뾰옹」
+      ko:    { type: 'tone',  wave: 'sawtooth', from: 260, to: 48, seconds: 1.1, noise: 0.6, freq: 320 },  // K.O. 「콰아앙」
+      // 레벨 음악용 (MUSIC)
+      snare: { type: 'noise', filter: 'bandpass', freq: 1900, q: 0.8, seconds: 0.12 },
+      bass:  { type: 'note',  wave: 'triangle', seconds: 0.22 },                         // 음 높이는 MUSIC이 정함
+      lead:  { type: 'note',  wave: 'square', seconds: 0.11 }
     },
     volume: {                    // 소리 크기
       kick: 0.22, accent: 0.34, click: 0.18, hat: 0.07, ratchet: 0.25,
@@ -88,6 +98,36 @@ const CONFIG = {
              stab: '콕!', aimMiss: '헛찌름',                                           // 조준(AIM) 레벨
              rush: '러시!' },                                                          // 연타(MASH) 레벨                                          // 조준(AIM) 레벨
     countWords: ['하나', '둘', '셋', '넷']   // 카운트 박자에 띄우는 글자
+  },
+
+  /* ---------- 겹친 타격음 (설계 5-7) ----------
+   * 종류마다 [악기, 크기] 목록을 한꺼번에 울림. 도구 소리(절구 쿵·칼 탁 등)는 화면 코드가 함께 더함.
+   * 완벽일수록 두껍게: perfect = 저음 + 찰싹 + 징 */
+  IMPACT: {
+    perfect: [['boom', 0.5], ['slap', 0.28], ['ding', 0.14]],
+    good:    [['boom', 0.32], ['slap', 0.16]],
+    mash:    [['boom', 0.3], ['slap', 0.18]],
+    crit:    [['ding', 0.16]],
+    alt:     [['slap', 0.1]],
+    stab:    [['slap', 0.14]],
+    rush:    [['rushIn', 0.16]],
+    ko:      [['ko', 0.42], ['boom', 0.6]]
+  },
+
+  /* ---------- 레벨별 짧은 반복 음악 (설계 5-7, 작업 6) ----------
+   * 한 칸 = 반 박자(8분음표). drum: k 킥 / s 스네어 / h 하이햇 / . 쉼. bass·lead: 기준음(root Hz)에서 반음 수, null = 쉼(lead는 한 옥타브 위).
+   * 3·4레벨(리듬)은 bpm 대신 악보 beat를 쓰고 카운트(딸깍) 뒤부터 시작 → 판정 박자와 같은 오디오 시계.
+   * 레벨이 오를수록 빠르고 높게(고조). 밝은 장조 5음(0 2 4 7 9 12). */
+  MUSIC: {
+    volume: { kick: 0.22, snare: 0.12, hat: 0.05, bass: 0.13, lead: 0.05 },
+    levels: {
+      'auto-mixer': { bpm: 112, root: 98,  drum: 'k.h.s.h.', bass: [0, null, 0, null, 7, null, 5, null], lead: [12, null, 14, null, 16, null, 14, null, 12, null, 9, null, 7, null, null, null] },
+      'hand-mixer': { bpm: 120, root: 110, drum: 'khshkhsh', bass: [0, null, 7, null, 0, null, 7, 9],    lead: [7, 9, 12, null, 9, null, 7, null, 4, 7, 9, null, 7, null, null, null] },
+      'mortar':     { root: 87,  drum: 'k.h.s.h.', bass: [0, null, null, null, 7, null, null, null], lead: [12, null, null, null, 9, null, null, null, 7, null, 9, null, 12, null, null, null] },
+      'knife':      { root: 110, drum: 'khshkhsh', bass: [0, null, 0, 12, 7, null, 7, 12],          lead: [12, null, 16, null, 19, null, 16, null, 14, null, 12, null, 9, null, 12, null] },
+      'fist':       { bpm: 150, root: 123, drum: 'khskkhsh', bass: [0, 0, 12, 0, 7, 7, 12, 7],           lead: [16, 19, 16, 12, 14, 16, 19, 21, 19, 16, 14, 12, 16, null, 19, null] },
+      'fork':       { bpm: 136, root: 131, drum: 'k.hsk.hs', bass: [0, null, 4, null, 7, null, 9, null], lead: [19, null, 16, null, 21, null, 19, 16, 14, null, 12, null, 16, 19, 24, null] }
+    }
   },
 
   /* ---------- 길게 누르기 레벨 (개선 방향 7장 — LV1 자동 믹서기 「눌러!」) ----------
@@ -347,6 +387,7 @@ const CONFIG = {
    * 파일이 없으면 짧은 기본음으로 대신함 */
   SOUND: {
     ext: 'mp3',
+    files: [],                   // 실제로 넣은 효과음 파일 이름만. 비어 있으면 요청하지 않음(모든 소리는 RHYTHM.voices 합성)
     fallbackTone: { freq: 160, seconds: 0.07, volume: 0.18 }
   },
 

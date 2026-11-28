@@ -191,21 +191,28 @@ const Game = (() => {
     const now = performance.now();
     S.lv.startedAt = now;
     S.lv.lastTapAt = now - S.run.comboGap * MS; // 팝업 동안 멈춘 시간은 콤보 간격에 안 넣음
-    if (level().mode === 'timing') scheduleGroove();
+    scheduleMusic();
     loop();
   }
 
-  /* 바탕 드럼을 오디오 시계로 미리 예약 (지금 시각부터 제한시간까지). 일시정지·레벨 끝에 View.stopGroove() */
-  function scheduleGroove() {
-    const ch = S.lv.chart, V = C.RHYTHM.volume;
-    const t = elapsed(), lim = level().timeLimit, ev = [];
-    for (let i = 0; i * ch.beat <= lim; i++) {
-      const b = i * ch.beat;
-      const counting = i < ch.countIn;
-      const accent = !counting && (i - ch.countIn) % 4 === 0;   // 마디 첫 박
-      if (b >= t) ev.push({ at: b - t, voice: counting ? 'click' : 'kick', vol: counting ? V.click : accent ? V.accent : V.kick });
-      const h = b + ch.beat / 2;
-      if (ch.hats && !counting && h >= t && h <= lim) ev.push({ at: h - t, voice: 'hat', vol: V.hat });
+  /* 레벨 음악을 오디오 시계로 미리 예약 (지금 시각부터 제한시간까지). 일시정지·레벨 끝에 View.stopGroove()
+   * 리듬 레벨: 카운트 박자에 딸깍, 그 뒤 악보 beat 격자에 음악 → 판정 박자와 같은 시계 (설계 5-7, 확정 5) */
+  const DRUM = { k: 'kick', s: 'snare', h: 'hat' };
+  function scheduleMusic() {
+    const lv = level(), M = C.MUSIC, song = M.levels[lv.key], ch = lv.mode === 'timing' ? S.lv.chart : null;   // 리듬 레벨만 악보 박자
+    if (!song) return;
+    const beat = ch ? ch.beat : 60 / song.bpm, half = beat / 2;
+    const t = elapsed(), lim = lv.timeLimit, ev = [];
+    const from = ch ? ch.countIn * beat : 0;
+    if (ch) for (let i = 0; i < ch.countIn; i++) if (i * beat >= t) ev.push({ at: i * beat - t, voice: 'click', vol: C.RHYTHM.volume.click });
+    for (let k = 0; from + k * half <= lim; k++) {
+      const at = from + k * half - t;
+      if (at < 0) continue;
+      const d = DRUM[song.drum[k % song.drum.length]];
+      if (d) ev.push({ at, voice: d, vol: M.volume[d] });
+      const b = song.bass[k % song.bass.length], l = song.lead[k % song.lead.length];
+      if (b != null) ev.push({ at, voice: 'bass', vol: M.volume.bass, freq: song.root * Math.pow(2, b / 12) });
+      if (l != null) ev.push({ at, voice: 'lead', vol: M.volume.lead, freq: song.root * 2 * Math.pow(2, l / 12) });
     }
     View.schedule(ev);
   }

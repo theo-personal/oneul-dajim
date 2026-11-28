@@ -28,6 +28,27 @@ try {
     addEventListener('error', e => T.errors.push(String(e.message)));
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
+    // 작업 6: 예약된 소리를 셈 — 오디오 노드의 start(when)을 감쌈
+    Object.assign(T, { starts: 0, sched: {}, koStarts: 0, gridAfter: 0, offGrid: 0, maxErr: 0, paused: false, afterResume: false });
+    const st = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (when) {
+      try {
+        T.starts++;
+        const ctx = this.context, w = when || 0;
+        if (S.phase === 'ko') T.koStarts++;
+        if (S.phase === 'play' && w > ctx.currentTime + 0.05) {
+          const key = CONFIG.LEVELS[S.run.index].key;
+          T.sched[key] = (T.sched[key] || 0) + 1;
+          if (T.afterResume && CONFIG.LEVELS[S.run.index].mode === 'timing') {     // 일시정지 뒤 다시 예약된 소리가 반 박자 격자 위에 있는가
+            const lat = ctx.outputLatency || ctx.baseLatency || 0;
+            const gt = S.lv.elapsedBefore + (performance.now() - S.lv.startedAt) / 1000 + (w - ctx.currentTime) + lat;
+            const half = S.lv.chart.beat / 2, r = ((gt % half) + half) % half, err = Math.min(r, half - r);
+            T.gridAfter++; if (err > 0.005) T.offGrid++; T.maxErr = Math.max(T.maxErr, err);
+          }
+        }
+      } catch (e) { T.errors.push('audio spy: ' + e.message); }
+      return st.apply(this, arguments);
+    };
     let lastTap = 0, side = 'L', lvIndex = -1, lastNote = -1, lastBigWordCount = 0;
     G.start();
     function frame() {
@@ -86,6 +107,10 @@ try {
             T.levels.push({ key: lv.key, bg1: cs.getPropertyValue('--bg1').trim(), stainsAtStart: document.querySelectorAll('.stain').length });
           }
           T.levels[T.levels.length - 1].taps = L.taps + '/' + lv.taps;
+          if (o.pause && lv.mode === 'timing' && !T.paused && L.elapsedBefore + (now - L.startedAt) / 1000 > 2) {   // 앱 이탈 흉내
+            T.paused = true; G.pause(); setTimeout(() => { T.afterResume = true; G.resume(); }, 300);
+            requestAnimationFrame(frame); return;
+          }
           const lazy = o.lazy && S.run.index === CONFIG.LEVELS.length - 1 && L.taps >= lv.taps / 2;
           if (lazy) T.lazyLevel = lv.key;
           if (!lazy) {
@@ -116,7 +141,8 @@ try {
     const T = window.__T;
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
-    return { resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    const soundReq = performance.getEntriesByType('resource').filter(e => /assets\/sounds\//.test(e.name)).length;
+    return { soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -156,6 +182,15 @@ if (result) {
   if (!homeMascot) fails.push('홈 마스코트가 그림 파일로 안 보임');
   if (result.resultMascot !== true) fails.push('결과 마스코트가 그림 파일로 안 보임 ' + result.resultMascot);
   if (result.cardToast !== '메뉴 카드를 저장했어요') fails.push('결과 카드 저장 ' + result.cardToast);
+  // 작업 6: 소리 — 레벨마다 음악 예약, 소리 끔이면 0, 효과음 파일 요청 0, K.O. 소리, 일시정지 뒤 박자 격자 ±5ms
+  if (result.soundReq !== 0) fails.push('효과음 파일 요청 ' + result.soundReq + '건');
+  if (OPTS.sound === 'off') { if (result.starts !== 0) fails.push('소리 끔인데 소리 ' + result.starts + '번'); }
+  else {
+    const noMusic = want.filter(k => !(result.sched[k] > 0));
+    if (noMusic.length) fails.push('음악 예약이 없는 레벨 ' + noMusic.join(','));
+    if (full && !(result.koStarts > 0)) fails.push('K.O. 소리 없음');
+  }
+  if (OPTS.pause && (!result.afterResume || !(result.gridAfter > 0) || result.offGrid !== 0)) fails.push('일시정지 뒤 박자 어긋남 ' + result.offGrid + '/' + result.gridAfter + ' (최대 ' + result.maxErr + 'ms)');
   if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
 if (result) result.homeMascot = homeMascot;

@@ -1,19 +1,20 @@
 #!/bin/bash
-# 한 판 자동 시험 실행기. 사용: tests/smoke.sh [--lv=N] [--motion=off] [--sound=off] [--lazy]
+# 한 판 자동 시험 실행기. 사용: tests/smoke.sh [--lv=N] [--motion=off] [--sound=off] [--lazy] [--pause]
 # 로컬 서버(python3 -m http.server 8765 --bind 127.0.0.1)가 켜져 있어야 한다.
 # ego 실행기는 명령줄 인자·환경 변수를 받지 못해서, 옵션을 스크립트 맨 앞에 붙여 넘긴다.
-LV=null; MOTION=on; SOUND=on; LAZY=false; CPU=1; URL=http://127.0.0.1:8765/
+LV=null; MOTION=on; SOUND=on; LAZY=false; PAUSE=false; CPU=1; URL=http://127.0.0.1:8765/
 for a in "$@"; do
   case "$a" in
     --lv=*) LV="${a#--lv=}" ;;
     --motion=*) MOTION="${a#--motion=}" ;;
     --sound=*) SOUND="${a#--sound=}" ;;
     --lazy) LAZY=true ;;
+    --pause) PAUSE=true ;;
     --cpu=*) CPU="${a#--cpu=}" ;;
     --url=*) URL="${a#--url=}" ;;
   esac
 done
 DIR="$(cd "$(dirname "$0")" && pwd)"
-OUT=$( { echo "const OPTS = { url: '$URL', lv: $LV, motion: '$MOTION', sound: '$SOUND', lazy: $LAZY, cpu: $CPU };"; cat "$DIR/smoke.js"; } | ego-browser nodejs 2>&1 )
+OUT=$( { echo "const OPTS = { url: '$URL', lv: $LV, motion: '$MOTION', sound: '$SOUND', lazy: $LAZY, pause: $PAUSE, cpu: $CPU };"; cat "$DIR/smoke.js"; } | ego-browser nodejs 2>&1 )
 echo "$OUT" | grep -v '^\[ego' | tail -5
 echo "$OUT" | grep -q '^PASS$'

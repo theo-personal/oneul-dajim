@@ -118,6 +118,7 @@ const View = (() => {
     }
     function load(name) {
       if (cache[name] !== undefined) return cache[name];
+      if (!C.SOUND.files.includes(name)) { cache[name] = false; return false; }   // 없는 파일은 요청하지 않음
       const a = new Audio(C.ASSETS.soundDir + name + '.' + C.SOUND.ext);
       a.preload = 'auto';
       a.addEventListener('error', () => { cache[name] = false; });
@@ -133,7 +134,7 @@ const View = (() => {
       return ctx;
     }
     function track(node, end) { live.add(node); node.onended = () => live.delete(node); node.stop(end); }
-    function voice(name, when, vol, jitter) {
+    function voice(name, when, vol, jitter, freq) {
       const v = C.RHYTHM.voices[name];
       if (!v) return;
       const c = ac();
@@ -142,10 +143,12 @@ const View = (() => {
       g.gain.setValueAtTime(vol, when);
       g.gain.exponentialRampToValueAtTime(vol / 200, when + v.seconds);
       g.connect(c.destination);
-      if (v.type === 'tone') {
+      if (v.type === 'tone' || v.type === 'note') {
         const o = c.createOscillator();
-        o.frequency.setValueAtTime(v.from * j, when);
-        o.frequency.exponentialRampToValueAtTime(v.to * j, when + v.seconds);
+        if (v.wave) o.type = v.wave;
+        const from = v.type === 'note' ? freq : v.from * j, to = v.type === 'note' ? freq : v.to * j;
+        o.frequency.setValueAtTime(from, when);
+        o.frequency.exponentialRampToValueAtTime(to, when + v.seconds);
         o.connect(g); o.start(when); track(o, when + v.seconds);
       }
       if (v.type === 'noise' || v.noise) {
@@ -173,13 +176,23 @@ const View = (() => {
       tone(opt) { if (on) tone(opt); },
       /* 지금 바로 한 번 (치는 소리) */
       hit(name, vol, jitter) { if (!on) return; try { voice(name, ac().currentTime, vol, jitter); } catch (e) { /* 소리 없이 진행 */ } },
-      /* 바탕 드럼 예약: ev = [{ at: 지금부터 초, voice, vol }] */
+      /* 겹친 타격음: CONFIG.IMPACT[kind] + 도구 소리(tool, toolVol) 한꺼번에 */
+      impact(kind, tool, toolVol) {
+        if (!on) return;
+        try {
+          const now = ac().currentTime;
+          (C.IMPACT[kind] || []).forEach(([v, vol]) => voice(v, now, vol, C.RHYTHM.pitchJitter));
+          if (tool) voice(tool, now, toolVol, C.RHYTHM.pitchJitter);
+        } catch (e) { /* 소리 없이 진행 */ }
+      },
+      /* 음악·박자 예약: ev = [{ at: 지금부터 초, voice, vol, freq? }] */
       schedule(ev) {
         if (!on) return;
         try {
           const c = ac();
           const lat = c.outputLatency || c.baseLatency || 0;   // 스피커까지 늦는 만큼 당겨서 예약 → 화면 박자와 소리가 같은 순간
-          ev.forEach(e => voice(e.voice, Math.max(c.currentTime, c.currentTime + e.at - lat), e.vol));
+          const now = c.currentTime;   // 한 번만 읽음 — 예약 도중 오디오 시계가 넘어가도 모든 소리가 같은 기준
+          ev.forEach(e => voice(e.voice, Math.max(now, now + e.at - lat), e.vol, 0, e.freq));
         } catch (e) { /* 소리 없이 진행 */ }
       },
       stopAll() { live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
@@ -431,7 +444,8 @@ const View = (() => {
     juice(C.FX.juice.mash);
     levelDone(d);
     if (d.rushUp) {
-      burst(C.LOOK.burst.rush);                                 // 연타 레벨: 러시 구간에 들어선 순간
+      burst(C.LOOK.burst.rush);
+      Sound.impact('rush');                                 // 연타 레벨: 러시 구간에 들어선 순간
       const rush = document.createElement('span');
       rush.className = 'pop judge perfect';
       rush.textContent = C.RHYTHM.words.rush;
@@ -445,7 +459,7 @@ const View = (() => {
       crit.style.setProperty('--rx', Math.random());
       fx.appendChild(crit);
       if (navigator.vibrate) { try { navigator.vibrate(C.CRITICAL.vibrateMs); } catch (e) { /* 진동 없음 */ } }
-      Sound.play('sfx-critical', true);
+      Sound.impact('crit');
     }
     for (let i = 0; i < C.FX.crumbsPerTap; i++) {
       const c = document.createElement('i');
@@ -454,7 +468,7 @@ const View = (() => {
       c.style.setProperty('--ry', Math.random());
       fx.appendChild(c);
     }
-    Sound.play('sfx-' + lv.key, true);
+    Sound.impact('mash');
     // 다 쓴 효과 글자는 지움
     while (fx.children.length > 40) fx.firstChild.remove();
   }
@@ -501,7 +515,7 @@ const View = (() => {
     juice(C.FX.juice.alt);
     stage.dataset.next = side === 'L' ? 'R' : 'L';     // 다음에 칠 쪽을 밝힘
     restartClass(stage, 'hit');
-    Sound.hit(hit, C.RHYTHM.volume.ratchet, C.RHYTHM.pitchJitter);
+    Sound.impact('alt', hit, C.RHYTHM.volume.ratchet);
   }
   function altCue(kind) {
     const pop = document.createElement('span');
@@ -549,7 +563,7 @@ const View = (() => {
         c.style.setProperty('--rx', Math.random()); c.style.setProperty('--ry', Math.random());
         $('fx').appendChild(c);
       }
-      Sound.hit(voice, C.RHYTHM.volume.hit.good, C.RHYTHM.pitchJitter);
+      Sound.impact('stab', voice, C.RHYTHM.volume.hit.good);
       if (navigator.vibrate) { try { navigator.vibrate(C.RHYTHM.vibrateMs.good); } catch (e) { /* 진동 없음 */ } }
     } else Sound.hit('miss', C.RHYTHM.volume.miss);
     while ($('fx').children.length > 40) $('fx').firstChild.remove();
@@ -606,7 +620,7 @@ const View = (() => {
     }
     const ms = R.vibrateMs[d.judge];
     if (ms && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* 진동 없음 */ } }
-    if (d.judge === 'perfect' || d.judge === 'good') Sound.hit(d.hit, R.volume.hit[d.judge], R.pitchJitter);
+    if (d.judge === 'perfect' || d.judge === 'good') Sound.impact(d.judge, d.hit, R.volume.hit[d.judge]);
     else if (d.judge === 'miss' || d.judge === 'empty') Sound.hit('miss', R.volume.miss);
     while (fx.children.length > 40) fx.firstChild.remove();
   }
@@ -660,7 +674,7 @@ const View = (() => {
       $('pKo').dataset.done = String(d.done);
       $('koWord').textContent = d.done ? T.ko : T.partial.replace('{n}', d.percent);
       $('koSub').textContent = d.done ? T.koSub.replace('{target}', d.target || T.koDefault) : T.partialSub;
-      if (d.done) burst(C.LOOK.burst.done);
+      if (d.done) { burst(C.LOOK.burst.done); Sound.impact('ko'); }
     }
     if (panel === 'mission') {
       const lv = d.level;
