@@ -592,8 +592,11 @@ const Game = (() => {
   function resume() {
     if (S.phase !== 'paused' || document.hidden) return;
     if (S.resumeTo === 'level') startLevel();
-    else countdown(beginPlay);
+    else { View.wakeAudio(); countdown(beginPlay); }   // 3·2·1 동안 오디오 장치가 먼저 깨어나게
   }
+
+  /* 소리를 판 도중에 다시 켰을 때: 지금 레벨 음악을 지금 시각부터 다시 예약(박자 기준이 elapsed()라 같은 격자) */
+  function soundOn() { if (S.phase === 'play') scheduleMusic(); }
 
   function quit() {
     if (!S.run) return home();
@@ -605,7 +608,9 @@ const Game = (() => {
 
   /* ---------- 결과 (기획서 2장, 4장, 6장) ---------- */
   function reliefPercent(run) {
-    return Math.min(100, Math.round((C.ANGER.start - run.anger) / C.ANGER.start * 100));
+    // 화가 조금이라도 남았으면 100%로 올리지 않음(버림, 최대 99) — K.O.가 아닌데 「100% 다짐」이 뜨던 것
+    if (run.anger <= 0) return 100;
+    return Math.min(99, Math.floor((C.ANGER.start - run.anger) / C.ANGER.start * 100));
   }
 
   /* 오늘의 저녁: 결과 화면이 열리면 바로 뽑음. 직전 판 메뉴는 뺌 (기획서 4장) */
@@ -728,7 +733,7 @@ const Game = (() => {
   }
 
   const api = {
-    start, pickTarget, tap, release, quit, pause, resume, shareResult, saveImage, retry, home,
+    start, pickTarget, tap, release, quit, pause, resume, soundOn, shareResult, saveImage, retry, home,
     openBoard, openHistory, clearHistory, editNick, saveNick, resetPlays,
     get state() { return S; } // 개발자 도구에서 확인용
   };

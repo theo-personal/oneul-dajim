@@ -25,18 +25,23 @@ try {
 
   // 작업 5: 홈 마스코트가 그림 파일로 보이는지(늦게 뜰 수 있어 최대 3초 기다림)
   homeMascot = await page.waitForFunction(() => { const i = document.querySelector('#s-home .hero .gfx img'); return !!i && /mascot-idle\.svg$/.test(i.src); }, undefined, { timeout: 3000 }).then(() => true, () => false);
+  // 시작 버튼을 실제로 누름 — 브라우저가 「사용자 동작」으로 인정해야 오디오 장치가 깨어남(사파리 잠금 해제와 같은 조건)
+  await page.click('#startBtn', { label: '시작하기 누르기' });
   await page.evaluate(o => {
     const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null, maxStains: 0, garlicImg: false, juice: 0, toolImg: {} };
     addEventListener('error', e => T.errors.push(String(e.message)));
     addEventListener('unhandledrejection', e => T.errors.push(String(e.reason)));
     const G = Game, S = Game.state;
     // 작업 6: 예약된 소리를 셈 — 오디오 노드의 start(when)을 감쌈
-    Object.assign(T, { starts: 0, sched: {}, koStarts: 0, gridAfter: 0, offGrid: 0, maxErr: 0, paused: false, afterResume: false });
+    Object.assign(T, { notRunning: 0, pending: new Set(), starts: 0, sched: {}, koStarts: 0, gridAfter: 0, offGrid: 0, maxErr: 0, paused: false, afterResume: false });
     const st = AudioScheduledSourceNode.prototype.start;
     AudioScheduledSourceNode.prototype.start = function (when) {
       try {
         T.starts++;
         const ctx = this.context, w = when || 0;
+        T.ctx = ctx;
+        if (S.phase === 'play' && ctx.state !== 'running' && T.afterResume && w > ctx.currentTime + 0.05) T.notRunning++;   // 깨어나기 전에 미리 예약하면 박자가 밀림
+        T.pending.add(this); this.addEventListener('ended', () => T.pending.delete(this));
         if (S.phase === 'ko') T.koStarts++;
         if (S.phase === 'play' && w > ctx.currentTime + 0.05) {
           const key = CONFIG.LEVELS[S.run.index].key;
@@ -52,7 +57,7 @@ try {
       return st.apply(this, arguments);
     };
     let lastTap = 0, side = 'L', lvIndex = -1, lastNote = -1, lastBigWordCount = 0;
-    G.start();
+    if (S.phase === 'home') G.start();   // 보통은 아래에서 시작 버튼을 실제로 눌러 이미 시작됨
     function frame() {
       const now = performance.now();
       if (S.phase === 'play') { T.frames++; if (T.lastFrame && now - T.lastFrame > 50) T.slowFrames++; }
@@ -111,7 +116,17 @@ try {
           }
           T.levels[T.levels.length - 1].taps = L.taps + '/' + lv.taps;
           if (o.pause && lv.mode === 'timing' && !T.paused && L.elapsedBefore + (now - L.startedAt) / 1000 > 2) {   // 앱 이탈 흉내
-            T.paused = true; G.pause(); setTimeout(() => { T.afterResume = true; G.resume(); }, 300);
+            T.paused = true; G.pause(); if (T.ctx) T.ctx.suspend(); setTimeout(() => { T.afterResume = true; G.resume(); }, 300);
+            requestAnimationFrame(frame); return;
+          }
+          if (o.mute && lv.mode === 'timing' && !T.muted && L.elapsedBefore + (now - L.startedAt) / 1000 > 2) {   // 판 도중 소리 끄기 → 다시 켜기
+            T.muted = true; document.getElementById('soundBtn').click();
+            setTimeout(() => { T.pendingAfterMute = T.pending.size; T.schedBeforeUnmute = T.sched[lv.key] || 0; document.getElementById('soundBtn').click();
+              setTimeout(() => { T.musicAfterUnmute = (T.sched[lv.key] || 0) - T.schedBeforeUnmute; }, 200); }, 200);
+          }
+          // 마지막 레벨을 0.03칸 남긴 채 손 뗌 — 손잡이 레벨처럼 진행이 소수로 남는 판(남은 화가 0.5 미만이면 반올림으로 「100%」가 되던 결함)
+          if (o.nearly && S.run.index === CONFIG.LEVELS.length - 1 && (T.nudged || L.taps >= lv.taps - 3)) {
+            if (!T.nudged) { T.nudged = true; L.taps = lv.taps - 0.03; }
             requestAnimationFrame(frame); return;
           }
           const lazy = o.lazy && S.run.index === CONFIG.LEVELS.length - 1 && L.taps >= lv.taps / 2;
@@ -145,7 +160,7 @@ try {
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
     const soundReq = performance.getEntriesByType('resource').filter(e => /assets\/sounds\//.test(e.name)).length;
-    return { maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    return { notRunning: T.notRunning, pendingAfterMute: T.pendingAfterMute, musicAfterUnmute: T.musicAfterUnmute, maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 1e6) / 1e6, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -158,7 +173,7 @@ const CONFIG_KEYS = ['auto-mixer', 'hand-mixer', 'mortar', 'knife', 'fist', 'for
 if (result) {
   // --motion=device: 시험 브라우저 창은 움직이는 것이 없으면 화면 그리기를 초당 1번으로 줄여(빈 페이지에서도 1초 끊김, 2026-11-28)
   // 동작 줄이기로 CSS 애니메이션이 멈추면 봇이 박자를 못 맞춘다 → 완주·K.O.는 판정하지 않고 번쩍임 세기·오류·실패 요청만 본다
-  const full = !OPTS.lv && !OPTS.lazy && OPTS.motion !== 'device';
+  const full = !OPTS.lv && !OPTS.lazy && !OPTS.nearly && OPTS.motion !== 'device';
   if (full && result.cleared !== 6) fails.push('완주 ' + result.cleared + '/6');
   if (result.pageErrors !== 0) fails.push('페이지 오류 ' + result.pageErrors);
   if (full && result.popupsShown < 6) fails.push('팝업 표시 ' + result.popupsShown + '회(6회 이상이어야 함)');
@@ -172,7 +187,7 @@ if (result) {
   if (result.koMoves < 6) fails.push('플레이 중 K.O. 막대 움직임 ' + result.koMoves + '회');
   if (full && (result.angerEnd !== 0 || result.ko !== true)) fails.push('완주했는데 화 ' + result.angerEnd + ' · K.O. ' + result.ko);
   if (OPTS.lazy && !OPTS.lv && (result.ko !== false || !(result.angerEnd > 0))) fails.push('덜 다졌는데 K.O. ' + result.ko + ' · 화 ' + result.angerEnd);
-  if (result.resultRelief !== Math.min(100, Math.round(100 - result.angerEnd))) fails.push('결과 % ' + result.resultRelief + ' ≠ 100−화 ' + result.angerEnd);
+  if (result.resultRelief !== (result.angerEnd > 0 ? Math.min(99, Math.floor(100 - result.angerEnd)) : 100)) fails.push('결과 % ' + result.resultRelief + ' ≠ 100−화 ' + result.angerEnd);
   // 작업 3: 있는 그림만 찾기(그림 실패 요청 0) · 마늘 그림 파일 · 즙·얼룩(다음 레벨에서 지워짐)
   if (result.imgFails !== 0) fails.push('그림 요청 실패 ' + result.imgFails + '건');
   if (!result.garlicImg) fails.push('마늘이 그림 파일로 안 보임');
@@ -195,6 +210,10 @@ if (result) {
     if (noMusic.length) fails.push('음악 예약이 없는 레벨 ' + noMusic.join(','));
     if (full && !(result.koStarts > 0)) fails.push('K.O. 소리 없음');
   }
+  if (OPTS.pause && result.notRunning !== 0) fails.push('오디오가 깨어나기 전에 예약한 소리 ' + result.notRunning + '개(박자 밀림)');
+  if (OPTS.mute && result.pendingAfterMute !== 0) fails.push('소리를 껐는데 남은 소리 ' + result.pendingAfterMute + '개');
+  if (OPTS.mute && !(result.musicAfterUnmute > 0)) fails.push('소리를 다시 켰는데 음악 없음 ' + result.musicAfterUnmute);
+  if (OPTS.nearly && !(result.angerEnd > 0 && result.resultRelief < 100 && result.ko === false)) fails.push('거의 다 다진 판: 화 ' + result.angerEnd + ' · 결과 ' + result.resultRelief + '% · K.O. ' + result.ko);
   if (OPTS.pause && (!result.afterResume || !(result.gridAfter > 0) || result.offGrid !== 0)) fails.push('일시정지 뒤 박자 어긋남 ' + result.offGrid + '/' + result.gridAfter + ' (최대 ' + result.maxErr + 'ms)');
   // 작업 7: 실패 요청 0(그림·소리·글꼴 모두), 동작 줄이기(버튼·기기 설정)면 번쩍임 세기가 상한 이하
   if (result.failedRequests !== 0) fails.push('실패 요청 ' + result.failedRequests + '건 ' + JSON.stringify(result.failedSample));

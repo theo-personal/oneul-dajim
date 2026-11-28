@@ -130,9 +130,10 @@ const View = (() => {
     const live = new Set();
     function ac() {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume();   // 아이폰은 앱 복귀 뒤 'interrupted'
       return ctx;
     }
+    let gen = 0;   // stopAll마다 늘림 — 깨어나기를 기다리던 예약이 멈춘 뒤에 울리지 않게
     function track(node, end) { live.add(node); node.onended = () => live.delete(node); node.stop(end); }
     function voice(name, when, vol, jitter, freq) {
       const v = C.RHYTHM.voices[name];
@@ -171,7 +172,19 @@ const View = (() => {
 
     return {
       get on() { return on; },
-      toggle() { on = !on; Store.set('sound', on); return on; },
+      toggle() {
+        on = !on; Store.set('sound', on);
+        if (!on) { this.stopAll(); this.motorStop(); }   // 판 도중에 꺼도 미리 예약한 음악까지 멈춤
+        return on;
+      },
+      /* 사용자 동작(시작 버튼·탭) 안에서 오디오 장치를 깨움 — 사파리는 동작 밖에서 만든 장치를 멈춘 채로 둠 */
+      wake() {
+        if (!on) return;
+        try {
+          const c = ac();
+          if (!this._unlocked) { const b = c.createBufferSource(); b.buffer = c.createBuffer(1, 1, c.sampleRate); b.connect(c.destination); b.start(); this._unlocked = true; }
+        } catch (e) { /* 소리 없이 진행 */ }
+      },
       preload(names) { names.forEach(load); },
       tone(opt) { if (on) tone(opt); },
       /* 지금 바로 한 번 (치는 소리) */
@@ -190,12 +203,21 @@ const View = (() => {
         if (!on) return;
         try {
           const c = ac();
+          if (c.state !== 'running') {     // 아직 깨어나는 중: 시계가 멈춰 있어 지금 예약하면 박자가 밀림 → 깬 뒤 기다린 만큼 당겨 예약
+            const asked = performance.now(), my = gen;
+            c.resume().then(() => {
+              if (!on || my !== gen) return;
+              const waited = (performance.now() - asked) / 1000;
+              Sound.schedule(ev.map(e => Object.assign({}, e, { at: e.at - waited })).filter(e => e.at >= 0));
+            }).catch(() => {});
+            return;
+          }
           const lat = c.outputLatency || c.baseLatency || 0;   // 스피커까지 늦는 만큼 당겨서 예약 → 화면 박자와 소리가 같은 순간
           const now = c.currentTime;   // 한 번만 읽음 — 예약 도중 오디오 시계가 넘어가도 모든 소리가 같은 기준
           ev.forEach(e => voice(e.voice, Math.max(now, now + e.at - lat), e.vol, 0, e.freq));
         } catch (e) { /* 소리 없이 진행 */ }
       },
-      stopAll() { live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
+      stopAll() { gen++; live.forEach(n => { try { n.stop(); } catch (e) { /* 이미 멈춤 */ } }); live.clear(); },
       /* 모터 소리: 누르는 동안 계속, g(0~1)에 따라 높아짐 */
       motor(m, g) {
         if (!on) return;
@@ -811,6 +833,8 @@ const View = (() => {
   function bind() {
     const on = (id, fn) => $(id).addEventListener('click', fn);
     on('startBtn', () => G.start());
+    // 어떤 누름·키 입력이든 사용자 동작 안에서 오디오 장치를 깨움(사파리 잠금 해제). 깬 뒤엔 거의 비용 없음
+    ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => Sound.wake(), { capture: true }));
     on('homeBoard', () => G.openBoard());
     on('homeHistory', () => G.openHistory());
     on('resetPlays', () => G.resetPlays());
@@ -835,6 +859,7 @@ const View = (() => {
 
     on('soundBtn', () => {
       const now = Sound.toggle();
+      if (now) { Sound.wake(); G.soundOn(); }      // 판 도중에 켜면 지금 레벨 음악을 남은 시간만큼 다시 예약
       $('app').dataset.sound = now ? 'on' : 'off';
       $('soundBtn').setAttribute('aria-pressed', String(now));
     });
@@ -925,7 +950,7 @@ const View = (() => {
 
   return {
     init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderKo, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue, renderPieces, aimStab,
-    schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(),
+    schedule: ev => Sound.schedule(ev), stopGroove: () => Sound.stopAll(), wakeAudio: () => Sound.wake(),
     overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };
