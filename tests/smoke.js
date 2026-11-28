@@ -11,12 +11,14 @@ try {
   await page.cdp('Network.enable');
   await page.cdp('Network.setCacheDisabled', { cacheDisabled: true });
   // 중간급 폰 흉내: CPU를 cpu배 느리게 (설계 9-4)
+  // 기기 설정 「동작 줄이기」 흉내 (--motion=device)
+  if (OPTS.motion === 'device') await page.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   if (OPTS.cpu > 1) await page.cdp('Emulation.setCPUThrottlingRate', { rate: OPTS.cpu });
   await page.goto(OPTS.url, { timeout: 20000 });
   // 판 수 제한·소리·흔들림 설정을 먼저 저장하고 다시 불러온다
   await page.evaluate(o => {
     localStorage.setItem('dazim:sound', JSON.stringify(o.sound !== 'off'));
-    localStorage.setItem('dazim:motion', JSON.stringify(o.motion !== 'off'));
+    localStorage.setItem('dazim:motion', JSON.stringify(o.motion !== 'off'));   // device면 버튼은 켜 둔 채 기기 설정만
   }, OPTS);
   await page.goto(OPTS.url + (OPTS.lv ? '?lv=' + OPTS.lv : ''), { timeout: 20000 });
   await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
@@ -74,6 +76,7 @@ try {
           const key = CONFIG.LEVELS[S.run.index].key;
           if (ti && /tool-[a-z-]+\.svg$/.test(ti.src) && bi) T.toolImg[key] = true;
         }
+        T.maxBurst = Math.max(T.maxBurst || 0, parseFloat(document.getElementById('s-play').style.getPropertyValue('--burst')) || 0);
         const kb = document.getElementById('koBar');
         if (kb && ph === 'play') { const v = kb.style.getPropertyValue('--p'); if (T.koLast !== null && v !== T.koLast) T.koMoves++; T.koLast = v; }
         T.bigWords += document.querySelectorAll('.big-word').length > lastBigWordCount ? 1 : 0;
@@ -142,7 +145,7 @@ try {
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
     const soundReq = performance.getEntriesByType('resource').filter(e => /assets\/sounds\//.test(e.name)).length;
-    return { soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    return { maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -153,7 +156,9 @@ await task.finish({ keep: [] });
 const CONFIG_KEYS = ['auto-mixer', 'hand-mixer', 'mortar', 'knife', 'fist', 'fork'];
 /* ---------- 조건 (작업이 진행되며 늘어남) ---------- */
 if (result) {
-  const full = !OPTS.lv && !OPTS.lazy;
+  // --motion=device: 시험 브라우저 창은 움직이는 것이 없으면 화면 그리기를 초당 1번으로 줄여(빈 페이지에서도 1초 끊김, 2026-11-28)
+  // 동작 줄이기로 CSS 애니메이션이 멈추면 봇이 박자를 못 맞춘다 → 완주·K.O.는 판정하지 않고 번쩍임 세기·오류·실패 요청만 본다
+  const full = !OPTS.lv && !OPTS.lazy && OPTS.motion !== 'device';
   if (full && result.cleared !== 6) fails.push('완주 ' + result.cleared + '/6');
   if (result.pageErrors !== 0) fails.push('페이지 오류 ' + result.pageErrors);
   if (full && result.popupsShown < 6) fails.push('팝업 표시 ' + result.popupsShown + '회(6회 이상이어야 함)');
@@ -191,6 +196,10 @@ if (result) {
     if (full && !(result.koStarts > 0)) fails.push('K.O. 소리 없음');
   }
   if (OPTS.pause && (!result.afterResume || !(result.gridAfter > 0) || result.offGrid !== 0)) fails.push('일시정지 뒤 박자 어긋남 ' + result.offGrid + '/' + result.gridAfter + ' (최대 ' + result.maxErr + 'ms)');
+  // 작업 7: 실패 요청 0(그림·소리·글꼴 모두), 동작 줄이기(버튼·기기 설정)면 번쩍임 세기가 상한 이하
+  if (result.failedRequests !== 0) fails.push('실패 요청 ' + result.failedRequests + '건 ' + JSON.stringify(result.failedSample));
+  if (OPTS.motion !== 'on' && result.maxBurst > 0.25 + 1e-9) fails.push('동작 줄이기인데 번쩍임 세기 ' + result.maxBurst);
+  if (OPTS.motion === 'on' && !(result.maxBurst > 0.25)) fails.push('번쩍임이 약함 ' + result.maxBurst);
   if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
 if (result) result.homeMascot = homeMascot;

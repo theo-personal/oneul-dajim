@@ -245,7 +245,9 @@ const View = (() => {
   let curLv = null;        // 지금 레벨(LEVELS 항목) — 의성어·배경색
   let wordCount = 0;       // 연타·번갈아 레벨에서 큰 의성어 간격 세기
   let doneBurst = false;   // 레벨 완주 섬광은 한 번만
-  function motionScale() { return $('app').dataset.motion === 'reduced' ? C.MOTION.reducedScale : 1; }
+  // 게임 안 「흔들림 끄기」 버튼 또는 기기 설정 「동작 줄이기」면 섬광·집중선을 약하게 (config.js MOTION)
+  const deviceReduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function motionScale() { return $('app').dataset.motion === 'reduced' || deviceReduced.matches ? C.MOTION.reducedScale : 1; }
   /* 집중선이 진해지고 흰 섬광 한 번. strength 0~1 (CONFIG.LOOK.burst) */
   function burst(strength) {
     const p = $('s-play');
