@@ -5,7 +5,7 @@
 
 const task = await taskSpace('oneul-dajim smoke', { profileId: 'Default' });
 const page = (await task.pages())[0] ?? (await task.newPage());
-let result, fails = [];
+let result, fails = [], homeMascot = false;
 try {
   // 고친 파일을 매번 새로 받도록 브라우저 저장(캐시)을 끈다 — 안 끄면 옛 CSS로 시험해 거짓 통과
   await page.cdp('Network.enable');
@@ -21,6 +21,8 @@ try {
   await page.goto(OPTS.url + (OPTS.lv ? '?lv=' + OPTS.lv : ''), { timeout: 20000 });
   await page.waitForFunction(() => typeof Game !== 'undefined' && Game.state.phase === 'home', undefined, { timeout: 10000 });
 
+  // 작업 5: 홈 마스코트가 그림 파일로 보이는지(늦게 뜰 수 있어 최대 3초 기다림)
+  homeMascot = await page.waitForFunction(() => { const i = document.querySelector('#s-home .hero .gfx img'); return !!i && /mascot-idle\.svg$/.test(i.src); }, undefined, { timeout: 3000 }).then(() => true, () => false);
   await page.evaluate(o => {
     const T = window.__T = { done: false, errors: [], popupsShown: 0, panelSeen: '', levels: [], bigWords: 0, cleared: null, ko: null, angerEnd: null, motionAttr: null, lazyLevel: null, frames: 0, slowFrames: 0, lastFrame: 0, koMoves: 0, koLast: null, resultRelief: null, maxStains: 0, garlicImg: false, juice: 0, toolImg: {} };
     addEventListener('error', e => T.errors.push(String(e.message)));
@@ -59,7 +61,23 @@ try {
         else if (ph === 'mission' || ph === 'score') { if (now - lastTap > 700) { lastTap = now; G.tap(now); } }
         else if (ph === 'result' || ph === 'end') {
           T.crits = S.run.crits; T.cleared = S.run.cleared; T.angerEnd = S.run.anger; T.resultRelief = S.record ? S.record.relief : null; T.motionAttr = document.getElementById('app').dataset.motion || null;
-          T.done = true; return;
+          if (ph === 'result' && !('resultMascot' in T)) {
+            T.resultMascot = null;
+            // 결과 카드 저장: 내려받기 클릭만 막고, 끝난 뒤 알림 문구로 판정
+            T.cardToast = null;
+            const click = HTMLAnchorElement.prototype.click, toast = View.toast;
+            HTMLAnchorElement.prototype.click = function () { if (!this.download) return click.call(this); };
+            View.toast = m => { T.cardToast = m; toast(m); };
+            G.saveImage().catch(e => T.errors.push('card: ' + e.message)).finally(() => {
+              HTMLAnchorElement.prototype.click = click; View.toast = toast;
+              // 그림은 비동기로 늦게 뜰 수 있어 카드 저장이 끝난 뒤 확인
+              const mi = document.querySelector('#s-result .chef .gfx img');
+              T.resultMascot = !!mi && /mascot-happy\.svg$/.test(mi.src); T.done = true;
+            });
+            return;
+          }
+          if (ph === 'end') T.done = true;
+          if (T.done) return;
         } else if (ph === 'play') {
           const L = S.lv, lv = CONFIG.LEVELS[S.run.index];
           if (S.run.index !== lvIndex) {
@@ -98,7 +116,7 @@ try {
     const T = window.__T;
     const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
-    return { crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    return { resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 100) / 100, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -134,8 +152,13 @@ if (result) {
   const want = OPTS.lv ? [CONFIG_KEYS[OPTS.lv - 1]] : CONFIG_KEYS;
   const noTool = want.filter(k => !result.toolImg.includes(k));
   if (noTool.length) fails.push('도구 그림 파일이 안 보이는 레벨 ' + noTool.join(','));
+  // 작업 5: 홈·결과 마스코트 그림 파일, 결과 카드 저장이 오류 없이 끝남
+  if (!homeMascot) fails.push('홈 마스코트가 그림 파일로 안 보임');
+  if (result.resultMascot !== true) fails.push('결과 마스코트가 그림 파일로 안 보임 ' + result.resultMascot);
+  if (result.cardToast !== '메뉴 카드를 저장했어요') fails.push('결과 카드 저장 ' + result.cardToast);
   if (OPTS.motion === 'off' && result.motionAttr !== 'reduced') fails.push('흔들림 끄기 표시 없음(#app[data-motion])');
 }
+if (result) result.homeMascot = homeMascot;
 console.log(JSON.stringify(result));
 if (fails.length) { console.log('FAIL ' + fails.join(' / ')); process.exitCode = 1; }
 else console.log('PASS');

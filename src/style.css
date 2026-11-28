@@ -805,3 +805,36 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #pKo[data-done="false"] .ko-word { font-size: clamp(44px, 16vw, 84px); color: #fff; }
 #pKo .sub { margin-top: 14px; font-family: var(--font-title); font-size: 20px; color: #fff; text-shadow: 0 2px 0 var(--outline), 0 0 6px rgba(28,20,16,.7); }
 @keyframes koIn { from { opacity: 0; transform: scale(3) rotate(-20deg); } to { opacity: 1; transform: rotate(-8deg); } }
+
+/* ---------- 만화풍 팝업·고르기·홈 제목 (설계 6장 작업 5) ----------
+ * 결과 화면은 일부러 건드리지 않음(밤 창문·크림 카드 유지) — 메뉴 그림에 외곽선만 더함 */
+.game-title {
+  font-family: var(--font-hit); color: #FFE14D;
+  -webkit-text-stroke: 4px var(--outline); paint-order: stroke fill;
+  text-shadow: 4px 5px 0 var(--outline); transform: rotate(-3deg);
+}
+.panel:not(.count):not(.ko) { border: 4px solid var(--outline); border-radius: 22px; box-shadow: 6px 7px 0 var(--outline); }
+.lvl {
+  padding: 3px 12px; border-radius: 8px; background: var(--outline); color: #FFE14D;
+  font-family: var(--font-hit); letter-spacing: 1px; transform: rotate(-3deg);
+}
+.tool-tag { border: 2px solid var(--outline); }
+.mission { font-family: var(--font-hit); transform: rotate(-2deg); }
+.clear-title {
+  font-family: var(--font-hit); color: #FFE14D;
+  -webkit-text-stroke: 3px var(--outline); paint-order: stroke fill;
+  text-shadow: 3px 4px 0 var(--outline); transform: rotate(-4deg);
+}
+/* 고르기 보기: 꼬리 달린 말풍선 */
+.pick-list { gap: 16px 10px; }
+.chip { position: relative; border: 3px solid var(--outline); border-radius: 16px; background: #fff; box-shadow: 3px 3px 0 var(--outline); }
+.chip.last { background: var(--gold); }
+.chip::after {
+  content: ''; position: absolute; left: 14px; bottom: -8px; width: 11px; height: 11px;
+  background: inherit; border-right: 3px solid var(--outline); border-bottom: 3px solid var(--outline);
+  transform: rotate(45deg);
+}
+.chip:active { box-shadow: none; transform: translate(3px, 3px); }
+#menuGfx svg, #menuGfx img {
+  filter: drop-shadow(2px 0 0 var(--outline)) drop-shadow(-2px 0 0 var(--outline)) drop-shadow(0 2px 0 var(--outline)) drop-shadow(0 -2px 0 var(--outline));
+}
