@@ -57,6 +57,9 @@ try {
       } catch (e) { T.errors.push('audio spy: ' + e.message); }
       return st.apply(this, arguments);
     };
+    T.apiCalls = 0;   // 순위 서버 올리기 시도 수 — fetch를 감싸 셈
+    const realFetch = window.fetch;
+    window.fetch = function (u) { if (/\/api\/score/.test(String(u))) T.apiCalls++; return realFetch.apply(this, arguments); };
     let lastTap = 0, side = 'L', lvIndex = -1, lastNote = -1, lastBigWordCount = 0;
     if (S.phase === 'home') G.start();   // 보통은 아래에서 시작 버튼을 실제로 눌러 이미 시작됨
     function frame() {
@@ -158,10 +161,12 @@ try {
   await page.waitForFunction(() => window.__T && window.__T.done, undefined, { timeout: 150000 });
   result = await page.evaluate(() => {
     const T = window.__T;
-    const failed = performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => e.name.replace(location.origin + '/', ''));
+    const res = performance.getEntriesByType('resource');
+    const apiCalls = T.apiCalls;   // 순위 서버에 올리기를 시도했는가(정적 시험 서버엔 /api가 없어 실패가 정상 → 실패 요청에서 뺌)
+    const failed = res.filter(e => e.responseStatus >= 400 && !/\/api\//.test(e.name)).map(e => e.name.replace(location.origin + '/', ''));
     const imgFails = failed.filter(n => /\.(svg|webp|png)$/.test(n)).length;
     const soundReq = performance.getEntriesByType('resource').filter(e => /assets\/sounds\//.test(e.name)).length;
-    return { resultStarts: T.resultStarts, notRunning: T.notRunning, pendingAfterMute: T.pendingAfterMute, musicAfterUnmute: T.musicAfterUnmute, maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 1e6) / 1e6, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
+    return { apiCalls, resultStarts: T.resultStarts, notRunning: T.notRunning, pendingAfterMute: T.pendingAfterMute, musicAfterUnmute: T.musicAfterUnmute, maxBurst: T.maxBurst, soundReq, starts: T.starts, sched: T.sched, koStarts: T.koStarts, gridAfter: T.gridAfter, offGrid: T.offGrid, maxErr: Math.round(T.maxErr * 1e4) / 10, afterResume: T.afterResume, resultMascot: T.resultMascot, cardToast: T.cardToast, crits: T.crits, toolImg: Object.keys(T.toolImg), imgFails, maxStains: T.maxStains, garlicImg: T.garlicImg, juice: T.juice, cleared: T.cleared, angerEnd: Math.round(T.angerEnd * 1e6) / 1e6, popupsShown: T.popupsShown, pageErrors: T.errors.length, errors: T.errors.slice(0, 5),
              failedRequests: failed.length, failedSample: failed.slice(0, 5), levels: T.levels, bigWords: T.bigWords, motionAttr: T.motionAttr, lazyLevel: T.lazyLevel, frames: T.frames, slowFrames: T.slowFrames, ko: T.ko, koMoves: T.koMoves, resultRelief: T.resultRelief };
   });
 } catch (e) {
@@ -219,6 +224,7 @@ if (result) {
   if (OPTS.nearly && !(result.angerEnd > 0 && result.resultRelief < 100 && result.ko === false)) fails.push('거의 다 다진 판: 화 ' + result.angerEnd + ' · 결과 ' + result.resultRelief + '% · K.O. ' + result.ko);
   if (OPTS.pause && (!result.afterResume || !(result.gridAfter > 0) || result.offGrid !== 0)) fails.push('일시정지 뒤 박자 어긋남 ' + result.offGrid + '/' + result.gridAfter + ' (최대 ' + result.maxErr + 'ms)');
   // 작업 7: 실패 요청 0(그림·소리·글꼴 모두), 동작 줄이기(버튼·기기 설정)면 번쩍임 세기가 상한 이하
+  if (OPTS.sound !== 'off' && full && !(result.apiCalls > 0)) fails.push('순위 서버에 점수를 올리지 않음');
   if (result.failedRequests !== 0) fails.push('실패 요청 ' + result.failedRequests + '건 ' + JSON.stringify(result.failedSample));
   if (OPTS.motion !== 'on' && result.maxBurst > 0.25 + 1e-9) fails.push('동작 줄이기인데 번쩍임 세기 ' + result.maxBurst);
   if (OPTS.motion === 'on' && !(result.maxBurst > 0.25)) fails.push('번쩍임이 약함 ' + result.maxBurst);

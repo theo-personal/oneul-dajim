@@ -397,7 +397,15 @@ const CONFIG = {
     topN: 50,                    // 이번 달 TOP 50 + 내 순위
     resetDayOfMonth: 1,          // 매달 1일 0시(한국 시간) 초기화
     hallOfFameCount: 3,          // 지난달 1~3위 보관
-    hideZeroScore: true          // 0점 기록은 올리지 않음. 보여 줄 기록이 없으면 리더보드 버튼을 숨김
+    hideZeroScore: true,         // 0점 기록은 올리지 않음. 보여 줄 기록이 없으면 리더보드 버튼을 숨김
+    /* 서버 리더보드 (2026-11-28, Vercel 함수 api/ + Upstash Redis). api: 같은 사이트 주소. 서버에 못 닿으면 이 기기 기록으로 */
+    api: '/api',
+    timeoutMs: 4000,             // 서버 응답을 이만큼만 기다림
+    server: {
+      ipWindowSeconds: 600, ipMaxPerWindow: 30,   // 같은 IP는 10분에 30번까지 등록
+      deviceMaxPerDay: 40,                         // 같은 기기는 하루 40번까지(시연 모드 여유)
+      keepDays: 70                                 // 달별 순위는 70일 보관(지난달 명예의 전당까지)
+    }
   },
 
   /* ---------- 닉네임 (기획서 5-2) ---------- */
@@ -433,6 +441,13 @@ const CONFIG = {
 
   /* ---------- 문구 ---------- */
   TEXT: {
+    board: {                     // 순위 시트 — 서버 순위(online)와 이 기기 기록(local)
+      onlineTitle: '이번 달 순위', localTitle: '내 최고 기록',
+      onlineNote: '모두의 이번 달 최고 점수 · 한 기기당 가장 높은 한 판',
+      localNote: '이 기기에서 한 판들을 점수 순서로 보여 줘요 · 동점이면 먼저 한 판이 위<br>지금은 순위 서버에 닿지 못해 이 기기 기록만 보여요',
+      onlineMe: '내 순위', localMe: '이번 달 최고',
+      onlineRank: '이번 달 전체 {n}위'
+    },
     tagline: '퇴근길에 쌓인 화를 마늘에 풀고, 끝까지 다진 만큼 오늘의 저녁 메뉴를 받는 게임',
     levelDone: 'CLEAR!',                     // 다 다졌을 때 점수 장면 제목
     timeUp: '시간 끝!',                      // 시간 안에 못 다졌을 때 — FAIL 없이 다진 만큼 점수 (개선 방향 ①)

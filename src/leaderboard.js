@@ -143,3 +143,37 @@ const Records = (() => {
 
   return { dayKey, monthKey, nick, nickText, ensureNick, checkNickName, setNickName, add, update, clearAll, rankOf, board, recent, hasBoard, maxPossible };
 })();
+
+/* =============================================================
+ * 서버 리더보드 (2026-11-28 — Vercel 함수 api/score·api/board + Upstash Redis)
+ * 열쇠는 서버에만 있음. 서버에 못 닿으면(정적 서버·오프라인·시간 초과) null → 이 기기 기록으로 보여 줌.
+ * 기기 표시(device): 이 브라우저에 한 번 만든 무작위 글자. 순위는 기기당 이번 달 최고 한 판.
+ * ============================================================= */
+const Remote = (() => {
+  const C = CONFIG;
+  function device() {
+    let d = Store.get('device', null);
+    if (!d) { d = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 20); Store.set('device', d); }
+    return d;
+  }
+  async function call(path, opt) {
+    const api = C.LEADERBOARD.api;
+    if (!api || typeof fetch !== 'function') return null;
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl && setTimeout(() => ctl.abort(), C.LEADERBOARD.timeoutMs);
+    try {
+      const r = await fetch(api + path, Object.assign({ signal: ctl && ctl.signal, cache: 'no-store' }, opt));
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+  /* 판 점수 올리기 → { month, rank, best } 또는 null */
+  function submit(rec) {
+    if (!(rec.score > 0)) return Promise.resolve(null);
+    return call('/score', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device: device(), nick: rec.nick, score: Math.round(rec.score), cleared: rec.level, continued: !!rec.continued }) });
+  }
+  /* 이번 달 순위 → { month, top, me, fame } 또는 null */
+  function board() { return call('/board?device=' + device()); }
+  return { submit, board, device };
+})();

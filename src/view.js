@@ -817,6 +817,11 @@ const View = (() => {
     $('resRank').innerHTML = html;
   }
 
+  /* 서버 순위가 오면 결과 화면 순위 줄을 「이번 달 전체 N위」로 */
+  function renderOnlineRank(rank, nick) {
+    $('resRank').innerHTML = C.TEXT.board.onlineRank.replace('{n}', rank) + ' · <b>' + esc(nick) + '</b>';
+  }
+
   function renderDinner(menu, group) {
     $('menuGroup').textContent = group;
     $('menuName').textContent = menu.name;
@@ -842,14 +847,20 @@ const View = (() => {
       (r.continued ? '<span class="re" title="이어하기 기록">♻</span>' : '') + '</span><span class="sc">' + r.score.toLocaleString('ko-KR') + '</span></li>';
   }
 
-  function renderBoard(d) {
+  /* online: 서버 순위(모든 사람). refresh: 이미 열린 시트를 서버 순위로 바꿔 그림 */
+  function renderBoard(d, refresh) {
+    if (refresh && !$('board').classList.contains('open')) return;   // 그사이 닫았으면 다시 열지 않음
     const month = Number(d.month.split('-')[1]);
-    $('boardTitle').textContent = '내 최고 기록 · ' + month + '월';
-    $('boardList').innerHTML = d.top.length ? d.top.map(r => rankRow(r, false)).join('') : '<li class="empty">이번 달 기록이 아직 없어요. 한 판 다져 보세요!</li>';
+    const T = C.TEXT.board;
+    $('boardTitle').textContent = (d.online ? T.onlineTitle : T.localTitle) + ' · ' + month + '월';
+    $('boardNote').innerHTML = d.online ? T.onlineNote : T.localNote;
+    $('boardMeHead').textContent = d.online ? T.onlineMe : T.localMe;
+    $('boardList').innerHTML = d.top.length ? d.top.map(r => rankRow(r, !!r.me)).join('') : '<li class="empty">이번 달 기록이 아직 없어요. 한 판 다져 보세요!</li>';
     $('boardMe').innerHTML = d.me ? rankRow(d.me, true) : '<li class="empty">아직 기록이 없어요</li>';
     $('fameList').innerHTML = d.fame.length ? d.fame.map(r => rankRow(r, false)).join('') : '<li class="empty">지난달 기록이 없어요</li>';
     $('boardNick').hidden = !d.nick;
     $('boardNickName').textContent = d.nick || '';
+    if (refresh) return;
     openSheet('board', 'boardDim');
   }
 
@@ -1005,7 +1016,7 @@ const View = (() => {
   return {
     init, show, toast, renderHome, renderLevel, renderGarlic, renderScore, renderTime, renderKo, renderTap, renderCombo, renderPestle, renderJudge, beat, renderLane, holdStart, holdEnd, renderHold, renderProgress, altTap, altCue, renderPieces, aimStab,
     schedule: (ev, song) => Sound.schedule(ev, song), stopGroove: () => Sound.stopAll(), wakeAudio: () => Sound.wake(),
-    overlay, renderResult, renderEnd, renderBoard, renderHistory, closeSheets,
+    overlay, renderResult, renderOnlineRank, renderEnd, renderBoard, renderHistory, closeSheets,
     openNick, closeNick, nickError, gfxSource, blurAll: () => document.activeElement && document.activeElement.blur && document.activeElement.blur()
   };
 })();

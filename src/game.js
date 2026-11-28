@@ -754,6 +754,8 @@ const Game = (() => {
     });
     View.show('result');
     View.renderResult(resultData());
+    const rec = S.record;                                   // 서버 순위에 올리고, 닿으면 결과 화면에 「이번 달 전체 N위」
+    Remote.submit(rec).then(r => { if (r && r.rank && S.record === rec && S.phase === 'result') View.renderOnlineRank(r.rank, Records.nickText()); });
   }
 
   /* ---------- 결과 공유, 메뉴 카드 저장 ---------- */
@@ -782,10 +784,12 @@ const Game = (() => {
   }
 
   /* ---------- 리더보드, 기록, 닉네임 ---------- */
+  /* 이 기기 기록을 먼저 보여 주고, 서버 순위가 오면 바꿔 그림(서버에 못 닿으면 이 기기 기록 그대로) */
   function openBoard() {
     const b = Records.board(Date.now());
     b.nick = Records.nickText();
     View.renderBoard(b);
+    Remote.board().then(r => { if (r && r.top) View.renderBoard(Object.assign(r, { nick: Records.nickText(), online: true }), true); });
   }
   function openHistory() { View.renderHistory(Records.recent(Date.now())); }
   function clearHistory() {
