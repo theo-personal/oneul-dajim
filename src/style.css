@@ -267,6 +267,13 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   background: radial-gradient(closest-side, rgba(255,255,255,.75), rgba(255,255,255,0));
 }
 .stage-name { margin-top: -8px; font-family: var(--font-title); font-size: 20px; color: var(--ink-soft); }
+/* 무대 바깥 아래에 그리는 게이지(1·2레벨, 무대의 101~110%)·음표 줄(4레벨, 101~114%) 자리를 비워 둠.
+ * 무대 폭과 같은 식(min(100%, 46dvh, 400px))에 비례 — 짧은 화면에서 단계 이름을 덮던 문제 (QA 2026-11-29) */
+.stage[data-mode="hold"], .stage[data-mode="alt"] { width: min(100%, 43dvh, 400px); }   /* 비워 둔 자리만큼 무대를 줄여 아래 안내가 화면 밖으로 안 밀리게 */
+.stage[data-rhythm="lane"] { width: min(100%, 40dvh, 400px); }
+.stage[data-mode="hold"] ~ .stage-name,
+.stage[data-mode="alt"] ~ .stage-name { margin-top: calc(min(100%, 43dvh, 400px) * .12); }
+.stage[data-rhythm="lane"] ~ .stage-name { margin-top: calc(min(100%, 40dvh, 400px) * .16); }
 .hint { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .hint .pc { display: none; }
 @media (hover: hover) and (pointer: fine) { .hint .pc { display: inline; } }
@@ -846,6 +853,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .pick-list { gap: 16px 10px; }
 .pick-list .chip { white-space: nowrap; padding: 8px 10px; font-size: 14px; }   /* 글자가 칸 안에서 깨지지 않게, 칸을 줄여 4+3 두 줄에 가깝게 (점검 14번) */
 .pick-list .chip small { margin-right: 3px; }
+@media (max-width: 380px) { .pick-list { gap: 14px 6px; } .pick-list .chip { padding: 7px 7px; font-size: 13px; } .pick-list .chip small { font-size: 10px; margin-right: 2px; } }   /* 좁은 폰에서도 4+3 (QA 2026-11-29) */
 .chip { position: relative; border: 3px solid var(--outline); border-radius: 16px; background: #fff; box-shadow: 3px 3px 0 var(--outline); }
 .chip.last { background: var(--gold); }
 .chip::after {
